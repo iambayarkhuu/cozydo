@@ -1,0 +1,31 @@
+# .NET / C#
+[Bb]in/
+[Oo]bj/
+[Pp]ublish/
+[Tt]est[Rr]esults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+src/CozyDo.Host/wwwroot/
+
+# Node / Vite / TypeScript
+node_modules/
+dist/
+*.tsbuildinfo
+*.log
+npm-debug.log*
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Editors & OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+Desktop.ini
