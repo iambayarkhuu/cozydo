@@ -17,7 +17,7 @@ internal static class Program
         if (!createdNew && !smokeTest)
         {
             MessageBox.Show(
-                "CozyDo is already running on your desktop!\n\nPress Win+D to view your 3D Meadow, or check the CozyDo icon in your Windows System Tray (Win+Alt+D toggles Peek mode).",
+                "CozyDo is already running on your desktop!\n\nPress Win+D to view your 3D Meadow, or check the CozyDo icon in your Windows System Tray (Win+\\ toggles Peek mode).",
                 "CozyDo",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);

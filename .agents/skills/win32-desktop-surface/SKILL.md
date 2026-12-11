@@ -50,8 +50,14 @@ Apply these exact Win32 configurations to every monitor surface `HWND`:
 
 1. **Shared Environment & Asset Serving:**
    - Share one `CoreWebView2Environment` user-data folder under `%LocalAppData%\CozyDo\WebView2`.
+   - Always map `SetVirtualHostNameToFolderMapping("packs.cozydo.local", PacksDirectory, CoreWebView2HostResourceAccessKind.Allow)` to `%LocalAppData%\CozyDo\Packs` for zero-rebuild local `.glb` animal packs (`PackRegistry.cs`).
    - In Debug/Dev, navigate to `http://localhost:5173/?monitorId=<deviceName>`.
    - In Release, map `SetVirtualHostNameToFolderMapping("cozydo.local", wwwrootPath, CoreWebView2HostResourceAccessKind.Allow)` and navigate to `https://cozydo.local/index.html?monitorId=<deviceName>`.
+
+2. **Live Windows 11 Theme Sync & Native App Icons:**
+   - `WindowsThemeService.cs` reads `AppsUseLightTheme` and DWM `AccentColor` (stored in `0xAABBGGRR` ABGR byte order) plus `TimeZoneInfo.TryConvertWindowsIdToIanaId`, broadcasting `theme.sync` live whenever `WM_SETTINGCHANGE` or `WM_DWMCOLORIZATIONCOLORCHANGED` (`0x0320`) fires.
+   - `ShellIconExtractor.cs` extracts 40×40 PNG `data:image/png;base64,...` thumbnails via `Icon.ExtractAssociatedIcon` for pinned `.exe`/`.lnk` items in the `Apps` launcher widget.
+   - `Win+\` (`Keys.OemPipe`) toggles **Peek Native Windows Desktop** with a 30-second balloon notification cooldown.
 
 2. **State Broadcast Across All Monitors:**
    - All project mutations (`project.upsert`, `note.update`, `task.toggle`, `ref.add`, `ref.open`) go through a single C# `WorkspaceStore` (persisted atomically in `%LocalAppData%\CozyDo\workspace.json` or SQLite) and broadcast `workspace.sync` via `PostWebMessageAsJson` to **every** monitor's `CoreWebView2`.

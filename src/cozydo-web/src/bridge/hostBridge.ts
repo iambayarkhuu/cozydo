@@ -1,9 +1,11 @@
 import type {
+  AnimalPackDescriptor,
   CameraPose,
   ClearingLandmark,
   HostToWebMessage,
   MeadowProject,
   MonitorInfoPayload,
+  WindowsThemePayload,
   WorkspaceState,
 } from '../types';
 import { findNextClearingSpot } from '../meadow/meadowMath';
@@ -35,11 +37,90 @@ declare global {
   }
 }
 
-const DEV_STORAGE_KEY = 'cozydo.workspace.v1';
+const DEV_STORAGE_KEY = 'cozydo.workspace.v2';
 const DEV_CHANNEL_NAME = 'cozydo-multi-monitor-sync';
 
+export const DEFAULT_THEME: WindowsThemePayload = {
+  isDark: true,
+  isSystemDark: true,
+  accentHex: '#e59f28',
+  accentLightHex: '#f6c465',
+  accentDarkHex: '#b87914',
+  onAccentHex: '#1e1710',
+  osTimeZoneIana: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+};
+
+export const DEFAULT_PACKS: AnimalPackDescriptor[] = [
+  {
+    id: 'ginger-cat',
+    name: 'Marmalade (Sleeping Tabby)',
+    species: 'Cat',
+    description:
+      'Naps peacefully on the warm mossy boulder under the lantern. Purrs when petted.',
+    defaultSlot: 'perch_rock_left',
+    compatibleSlots: ['perch_rock_left', 'meadow_clover_mid'],
+    isBuiltIn: true,
+    scale: 1,
+    accentColor: '#e58a3c',
+  },
+  {
+    id: 'honey-bee',
+    name: 'Sunny Bees & Butterflies',
+    species: 'Ambient',
+    description:
+      'Gentle golden honeybee and painted meadow butterflies drifting among the clovers.',
+    defaultSlot: 'air_lantern_left',
+    compatibleSlots: ['air_lantern_left'],
+    isBuiltIn: true,
+    scale: 1,
+    accentColor: '#f4b942',
+  },
+  {
+    id: 'clover-bunny',
+    name: 'Pippin (Clover Bunny)',
+    species: 'Rabbit',
+    description:
+      'Fluffy cream meadow bunny that nibbles white clovers and twitches its ears.',
+    defaultSlot: 'meadow_clover_mid',
+    compatibleSlots: ['meadow_clover_mid', 'cottage_garden', 'perch_rock_left'],
+    isBuiltIn: true,
+    scale: 1,
+    accentColor: '#9bc472',
+  },
+  {
+    id: 'red-fox',
+    name: 'Russet (Cozy Meadow Fox)',
+    species: 'Fox',
+    description:
+      'Curled russet fox with a fluffy white-tipped tail resting near the cottage path.',
+    defaultSlot: 'cottage_garden',
+    compatibleSlots: ['cottage_garden', 'meadow_clover_mid', 'perch_rock_left'],
+    isBuiltIn: true,
+    scale: 1,
+    accentColor: '#d9623b',
+  },
+];
+
 export const DEFAULT_WORKSPACE: WorkspaceState = {
-  version: 1,
+  version: 2,
+  activeProjectId: 'honey-hill',
+  pinnedApps: [
+    { id: 'app-vscode', name: 'VS Code', targetPath: 'code' },
+    { id: 'app-chrome', name: 'Chrome', targetPath: 'https://google.com' },
+    { id: 'app-explorer', name: 'Explorer', targetPath: 'explorer.exe' },
+  ],
+  equippedAnimals: {
+    perch_rock_left: 'ginger-cat',
+    air_lantern_left: 'honey-bee',
+  },
+  preferences: {
+    brandTitle: 'Cozee',
+    greetingSubtitle: 'Have a productive and cozy day ♡',
+    themeMode: 'system',
+    graphicsQuality: 'high',
+    ecoMode: false,
+    weatherOverride: null,
+  },
   projects: [
     {
       id: 'honey-hill',
@@ -49,70 +130,88 @@ export const DEFAULT_WORKSPACE: WorkspaceState = {
       landmark: 'beehive',
       position: [-8.5, -3.0],
       notes:
-        'Art direction notes:\n• Warm golden-hour sunlight filtering through tall meadow grass\n• Hand-painted wooden signposts & gentle breeze gusts\n• Keep local Unity scene & reference links right here on the desktop!',
+        'Finish Honey Hill build\nReview watercolor shader lighting\nPlan next seasonal meadow update',
       tasks: [
-        { id: 'hh-1', text: 'Tune wind sway shader speed & sunlit blade tips', done: true },
-        { id: 'hh-2', text: 'Drop Meadow.unity scene path onto this clearing', done: false },
-        { id: 'hh-3', text: 'Sketch beehive & wildflower color palette', done: false },
+        { id: 'hh-1', text: 'Fix UI alignment', done: true },
+        { id: 'hh-2', text: 'Update game assets', done: true },
+        { id: 'hh-3', text: 'Write blog post', done: false },
+        { id: 'hh-4', text: 'Check server logs', done: false },
+        { id: 'hh-5', text: 'Plan marketing', done: false },
       ],
       links: [
         {
           id: 'hh-link-1',
-          title: 'Three.js Instanced Grass Reference',
+          title: 'Three.js Examples',
           url: 'https://threejs.org/examples/',
         },
       ],
       fileRefs: [],
     },
     {
-      id: 'cozydo-desk',
-      name: 'CozyDo Workspace',
-      subtitle: 'Windows 11 desktop meadow organizer',
-      color: '#e07a5f',
-      landmark: 'campfire',
+      id: 'portfolio-proj',
+      name: 'Portfolio',
+      subtitle: 'Design showcase & case studies',
+      color: '#4ea8de',
+      landmark: 'windmill',
       position: [8.0, -2.0],
       notes:
-        'Acceptance checklist on Windows 11:\n1. Press Win+D with apps open -> Meadow appears immediately\n2. Click here & type while another window sits open nearby\n3. Drag any file or folder from File Explorer onto a clearing!',
+        'Capture golden-hour desktop screenshots\nWrite short technical overview',
       tasks: [
-        { id: 'cd-1', text: 'Test Win+D desktop reveal across monitors', done: false },
-        { id: 'cd-2', text: 'Type notes with native keyboard focus', done: false },
-        { id: 'cd-3', text: 'Drag a file or folder from File Explorer', done: false },
+        { id: 'pf-1', text: 'Record multi-monitor meadow showcase', done: false },
+        { id: 'pf-2', text: 'Polish typography & color palette', done: false },
       ],
-      links: [
-        {
-          id: 'cd-link-1',
-          title: 'React Three Fiber Docs',
-          url: 'https://r3f.pmnd.rs/',
-        },
-      ],
+      links: [],
       fileRefs: [],
     },
     {
-      id: 'sunlit-study',
-      name: 'Sunlit Reading Nook',
-      subtitle: 'Research links, inspirations & sketches',
-      color: '#7fb069',
+      id: 'personal-nook',
+      name: 'Personal',
+      subtitle: 'Reading list, sketches & daily life',
+      color: '#a56cc1',
       landmark: 'picnic',
       position: [0.2, -11.0],
       notes:
-        'Each monitor has its own independent camera! Try opening different clearings on different monitors—edits sync everywhere instantly.',
-      tasks: [
-        { id: 'sr-1', text: 'Collect cozy soundtrack & ambient wind refs', done: false },
-      ],
+        'Weekend reading & cozy soundtrack inspirations\nDrag local files or folders right onto the desktop anytime',
+      tasks: [{ id: 'ps-1', text: 'Organize reference folders', done: false }],
       links: [],
       fileRefs: [],
     },
   ],
 };
 
+function normalizeWorkspace(parsed: Partial<WorkspaceState>): WorkspaceState {
+  const projects =
+    Array.isArray(parsed.projects) && parsed.projects.length > 0
+      ? parsed.projects
+      : DEFAULT_WORKSPACE.projects;
+  const activeProjectId =
+    parsed.activeProjectId && projects.some((p) => p.id === parsed.activeProjectId)
+      ? parsed.activeProjectId
+      : projects[0].id;
+
+  return {
+    version: 2,
+    activeProjectId,
+    projects,
+    pinnedApps: Array.isArray(parsed.pinnedApps)
+      ? parsed.pinnedApps
+      : DEFAULT_WORKSPACE.pinnedApps,
+    equippedAnimals:
+      parsed.equippedAnimals && typeof parsed.equippedAnimals === 'object'
+        ? parsed.equippedAnimals
+        : DEFAULT_WORKSPACE.equippedAnimals,
+    preferences: {
+      ...DEFAULT_WORKSPACE.preferences,
+      ...(parsed.preferences ?? {}),
+    },
+  };
+}
+
 function loadDevWorkspace(): WorkspaceState {
   try {
     const raw = localStorage.getItem(DEV_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as WorkspaceState;
-      if (Array.isArray(parsed.projects) && parsed.projects.length > 0) {
-        return parsed;
-      }
+      return normalizeWorkspace(JSON.parse(raw) as Partial<WorkspaceState>);
     }
   } catch {
     // ignore storage errors
@@ -137,6 +236,9 @@ class HostBridge {
         const payload =
           typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
         if (payload && typeof payload === 'object' && 'type' in payload) {
+          if (payload.type === 'workspace.sync' && payload.state) {
+            payload.state = normalizeWorkspace(payload.state);
+          }
           this.emit(payload as HostToWebMessage);
         }
       });
@@ -180,6 +282,8 @@ class HostBridge {
         isNativeHost: false,
       };
       this.emit({ type: 'monitor.info', info });
+      this.emit({ type: 'theme.sync', theme: DEFAULT_THEME });
+      this.emit({ type: 'packs.catalog', packs: DEFAULT_PACKS });
       this.emit({ type: 'workspace.sync', state: loadDevWorkspace() });
     }
   }
@@ -201,20 +305,15 @@ class HostBridge {
   public createProject(
     current: WorkspaceState,
     name: string,
-    landmark: ClearingLandmark = 'windmill'
+    color = '#f4b942',
+    landmark: ClearingLandmark = 'beehive'
   ): MeadowProject {
-    const palette: Record<ClearingLandmark, string> = {
-      beehive: '#f4b942',
-      campfire: '#e07a5f',
-      windmill: '#6ba3be',
-      picnic: '#7fb069',
-    };
     const spot = findNextClearingSpot(current.projects);
     const created: MeadowProject = {
       id: `proj-${Date.now().toString(36)}`,
-      name: name.trim() || 'New Meadow Clearing',
-      subtitle: 'Cozy project spot',
-      color: palette[landmark],
+      name: name.trim() || 'New Project',
+      subtitle: 'Cozy workspace project',
+      color,
       landmark,
       position: spot,
       notes: '',
@@ -224,6 +323,7 @@ class HostBridge {
     };
     const next: WorkspaceState = {
       ...current,
+      activeProjectId: created.id,
       projects: [...current.projects, created],
     };
     this.saveWorkspace(next);
@@ -234,7 +334,6 @@ class HostBridge {
     e.preventDefault();
     e.stopPropagation();
 
-    // Capture items and files synchronously BEFORE awaiting promises!
     const rawItems = Array.from(e.dataTransfer.items || []);
     const rawFiles = Array.from(e.dataTransfer.files || []);
     const uriText =
@@ -266,7 +365,6 @@ class HostBridge {
       }
     }
 
-    // Handle dropped URLs (e.g. dragged from a browser address bar!)
     const trimmedUrl = uriText.split(/\r?\n/)[0]?.trim();
     if (trimmedUrl && /^https?:\/\//i.test(trimmedUrl)) {
       const next: WorkspaceState = {
@@ -291,7 +389,6 @@ class HostBridge {
       return;
     }
 
-    // Browser preview fallback when running outside WebView2
     if (!this.isWebView2 && rawFiles.length > 0) {
       const next: WorkspaceState = {
         ...current,
@@ -314,6 +411,48 @@ class HostBridge {
         ),
       };
       this.saveWorkspace(next);
+    }
+  }
+
+  public async handleAppDropEvent(e: React.DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const rawItems = Array.from(e.dataTransfer.items || []);
+    const rawFiles = Array.from(e.dataTransfer.files || []);
+    const handlePromises: Promise<FileSystemHandle | null>[] = rawItems
+      .filter((item) => item.kind === 'file' && typeof item.getAsFileSystemHandle === 'function')
+      .map((item) => item.getAsFileSystemHandle!().catch(() => null));
+
+    if (this.isWebView2 && window.chrome?.webview?.postMessageWithAdditionalObjects) {
+      const handles = (await Promise.all(handlePromises)).filter(
+        (h): h is FileSystemHandle => h !== null
+      );
+      if (handles.length > 0) {
+        window.chrome.webview.postMessageWithAdditionalObjects({ type: 'app.drop' }, handles);
+        return;
+      }
+      if (rawFiles.length > 0) {
+        window.chrome.webview.postMessageWithAdditionalObjects({ type: 'app.drop' }, rawFiles);
+      }
+    }
+  }
+
+  public pickPinnedApp() {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'app.pick' });
+    }
+  }
+
+  public refreshAnimalPacks() {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'packs.refresh' });
+    }
+  }
+
+  public openAnimalPacksFolder() {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'packs.openFolder' });
     }
   }
 

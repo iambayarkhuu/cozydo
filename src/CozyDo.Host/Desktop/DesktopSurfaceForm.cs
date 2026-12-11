@@ -83,6 +83,12 @@ internal sealed class DesktopSurfaceForm : Form
 
         _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
 
+        // Always map %LocalAppData%\CozyDo\Packs to https://packs.cozydo.local for custom .glb animal packs
+        _webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
+            "packs.cozydo.local",
+            _coordinator.Packs.PacksDirectory,
+            CoreWebView2HostResourceAccessKind.Allow);
+
         string query = $"?monitorId={Uri.EscapeDataString(MonitorId)}";
         if (!string.IsNullOrWhiteSpace(devServerUrl))
         {
@@ -218,9 +224,45 @@ internal sealed class DesktopSurfaceForm : Form
                 case "client.ready":
                     _isWebReady = true;
                     SendMonitorInfo();
+                    SendRawJsonMessage(_coordinator.GetThemeSyncJson());
+                    SendRawJsonMessage(_coordinator.GetPacksCatalogJson());
                     BroadcastWorkspaceJson(_coordinator.Store.GetSnapshotJson());
                     _coordinator.SendCurrentSharedStateTo(this);
                     PostJsonMessage(new { type = "monitor.occlusion", occluded = _isOccluded });
+                    break;
+
+                case "app.pick":
+                {
+                    using var dlg = new OpenFileDialog
+                    {
+                        Title = "Pin Application or Shortcut to Cozee Apps Widget",
+                        Filter = "Applications & Shortcuts (*.exe;*.lnk;*.url)|*.exe;*.lnk;*.url|All Files (*.*)|*.*",
+                        Multiselect = true,
+                        DereferenceLinks = false
+                    };
+                    if (dlg.ShowDialog(this) == DialogResult.OK && dlg.FileNames.Length > 0)
+                    {
+                        _coordinator.AddPinnedAppsAndBroadcast(dlg.FileNames, this);
+                    }
+                    break;
+                }
+
+                case "app.drop":
+                {
+                    var appPaths = ExtractDroppedPaths(e.AdditionalObjects);
+                    if (appPaths.Count > 0)
+                    {
+                        _coordinator.AddPinnedAppsAndBroadcast(appPaths, this);
+                    }
+                    break;
+                }
+
+                case "packs.refresh":
+                    _coordinator.RefreshAndBroadcastPacks(this);
+                    break;
+
+                case "packs.openFolder":
+                    WorkspaceStore.OpenWithWindowsDefault(_coordinator.Packs.PacksDirectory);
                     break;
 
                 case "camera.sync":
@@ -249,23 +291,7 @@ internal sealed class DesktopSurfaceForm : Form
                         ? pidEl.GetString() ?? string.Empty
                         : string.Empty;
 
-                    var droppedPaths = new List<string>();
-                    if (e.AdditionalObjects is not null)
-                    {
-                        foreach (object? obj in e.AdditionalObjects)
-                        {
-                            if (obj is CoreWebView2FileSystemHandle fsHandle &&
-                                !string.IsNullOrWhiteSpace(fsHandle.Path))
-                            {
-                                droppedPaths.Add(fsHandle.Path);
-                            }
-                            else if (obj is CoreWebView2File file &&
-                                     !string.IsNullOrWhiteSpace(file.Path))
-                            {
-                                droppedPaths.Add(file.Path);
-                            }
-                        }
-                    }
+                    var droppedPaths = ExtractDroppedPaths(e.AdditionalObjects);
 
                     if (droppedPaths.Count > 0)
                     {
@@ -355,6 +381,27 @@ internal sealed class DesktopSurfaceForm : Form
         }
 
         base.WndProc(ref m);
+    }
+
+    private static List<string> ExtractDroppedPaths(IReadOnlyList<object>? additionalObjects)
+    {
+        var list = new List<string>();
+        if (additionalObjects is null) return list;
+
+        foreach (object? obj in additionalObjects)
+        {
+            if (obj is CoreWebView2FileSystemHandle fsHandle &&
+                !string.IsNullOrWhiteSpace(fsHandle.Path))
+            {
+                list.Add(fsHandle.Path);
+            }
+            else if (obj is CoreWebView2File file &&
+                     !string.IsNullOrWhiteSpace(file.Path))
+            {
+                list.Add(file.Path);
+            }
+        }
+        return list;
     }
 
     private static string SanitizeMonitorId(string deviceName)

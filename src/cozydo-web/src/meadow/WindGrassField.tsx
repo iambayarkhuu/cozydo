@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { getTerrainHeight } from './meadowMath';
 import type { MeadowProject } from '../types';
 
-const GRASS_COUNT = 54000;
-const FLOWER_COUNT = 1250;
+const GRASS_COUNT = 90000;
+const FLOWER_COUNT = 1950;
 const FIELD_RADIUS = 56;
 
 // Smooth 5-segment arched & finely tapered meadow blade (11 vertices, 9 triangles)
@@ -124,10 +124,10 @@ const grassFragmentShader = /* glsl */ `
     float clumpAO = vTrait.x;
     float isStalk = vTrait.y;
 
-    // Lush emerald meadow blades with deep shaded tussock bases & sunlit chartreuse tips
-    vec3 deepRoot   = mix(vec3(0.18, 0.40, 0.11), vec3(0.10, 0.26, 0.07), clumpAO);
-    vec3 vibrantMid = vec3(0.35, 0.66, 0.16);
-    vec3 sunlitTip  = vec3(0.80, 0.90, 0.34);
+    // Watercolor golden-sunrise meadow palette: cool violet-emerald roots -> warm honey-gold tips
+    vec3 deepRoot   = mix(vec3(0.18, 0.35, 0.16), vec3(0.14, 0.22, 0.24), clumpAO);
+    vec3 vibrantMid = vec3(0.39, 0.64, 0.18);
+    vec3 sunlitTip  = vec3(0.90, 0.87, 0.42);
 
     vec3 greenBlade = mix(deepRoot, vibrantMid, smoothstep(0.0, 0.52, vHeight));
     greenBlade = mix(greenBlade, sunlitTip, smoothstep(0.45, 1.0, vHeight));
@@ -219,8 +219,8 @@ export function WindGrassField({ projects, animateWind }: WindGrassFieldProps) {
       new THREE.ShaderMaterial({
         uniforms: {
           uTime: { value: 0 },
-          uFogColor: { value: new THREE.Color('#f4e1c1') },
-          uFogNear: { value: 42 },
+          uFogColor: { value: new THREE.Color('#f4c89a') },
+          uFogNear: { value: 38 },
           uFogFar: { value: 118 },
         },
         vertexShader: grassVertexShader,
@@ -235,8 +235,8 @@ export function WindGrassField({ projects, animateWind }: WindGrassFieldProps) {
       new THREE.ShaderMaterial({
         uniforms: {
           uTime: { value: 0 },
-          uFogColor: { value: new THREE.Color('#f4e1c1') },
-          uFogNear: { value: 42 },
+          uFogColor: { value: new THREE.Color('#f4c89a') },
+          uFogNear: { value: 38 },
           uFogFar: { value: 118 },
         },
         vertexShader: flowerVertexShader,
@@ -257,18 +257,24 @@ export function WindGrassField({ projects, animateWind }: WindGrassFieldProps) {
     let placed = 0;
     let seed = 1;
 
-    // Reserve the first ~2,600 blades for lush foreground framing tufts right in front of the
-    // default low meadow camera (z = 9.5..13.3, framing left/right/bottom like the reference photo)
+    // 1) Lush foreground framing tufts right in front of the camera
+    // 2) Dense short-grass carpet pass across the main visible meadow (x: -30..30, z: -20..15)
+    // 3) Full 56m panoramic meadow fill
     const FOREGROUND_QUOTA = 2600;
+    const SHORT_CARPET_END = 36000;
 
     while (placed < GRASS_COUNT && seed < GRASS_COUNT * 5) {
       let x: number;
       let z: number;
       const isForegroundPass = placed < FOREGROUND_QUOTA;
+      const isShortCarpetPass = placed >= FOREGROUND_QUOTA && placed < SHORT_CARPET_END;
 
       if (isForegroundPass) {
         x = (seededRandom(seed * 7 + 1) - 0.5) * 14.5;
         z = 8.4 + seededRandom(seed * 7 + 2) * 5.1;
+      } else if (isShortCarpetPass) {
+        x = (seededRandom(seed * 7 + 1) - 0.5) * 62.0;
+        z = -22.0 + seededRandom(seed * 7 + 2) * 37.5;
       } else {
         // Bias density toward visible foreground & mid-ground while covering the full 56m panorama
         const r = Math.pow(seededRandom(seed * 7 + 1), 0.72) * FIELD_RADIUS;
@@ -281,15 +287,8 @@ export function WindGrassField({ projects, animateWind }: WindGrassFieldProps) {
       // Keep a small 1.15m breathing circle directly around the camera lens at (0, 14.0)
       if (Math.hypot(x - 0.0, z - 14.0) < 1.15) continue;
 
-      // Keep project clearing circles neatly trimmed
-      let insideClearing = false;
-      for (const p of projects) {
-        if (Math.hypot(x - p.position[0], z - p.position[1]) < 2.95) {
-          insideClearing = true;
-          break;
-        }
-      }
-      if (insideClearing) continue;
+      // Keep grass out of the foreground mossy boulder slab (-3.55, 10.2) so the rock & cat stay clean
+      if (Math.hypot(x - -3.55, z - 10.2) < 1.55) continue;
 
       // Extra tussock boost on foreground left & right corners to match reference framing
       const cornerFraming =
@@ -297,8 +296,9 @@ export function WindGrassField({ projects, animateWind }: WindGrassFieldProps) {
       const tussock = THREE.MathUtils.clamp(getTussockDensity(x, z) + cornerFraming, 0, 1);
 
       const roleRoll = seededRandom(seed * 13 + 5);
-      const isGoldenStalk = tussock > 0.56 && roleRoll > 0.925;
+      const isGoldenStalk = !isShortCarpetPass && tussock > 0.56 && roleRoll > 0.925;
       const isTallTussock =
+        !isShortCarpetPass &&
         !isGoldenStalk &&
         ((tussock > 0.48 && roleRoll < 0.74) || (isForegroundPass && Math.abs(x) > 1.2 && roleRoll < 0.65));
 
@@ -311,9 +311,9 @@ export function WindGrassField({ projects, animateWind }: WindGrassFieldProps) {
         scaleH = 0.74 + tussock * 0.42 + seededRandom(seed * 5 + 3) * 0.34;
         scaleW = 0.92 + seededRandom(seed * 5 + 4) * 0.45;
       } else {
-        // Short velvety sunlit lawn carpet between tall clumps
-        scaleH = 0.26 + seededRandom(seed * 5 + 3) * 0.26;
-        scaleW = 0.85 + seededRandom(seed * 5 + 4) * 0.45;
+        // Thick, lush short meadow turf carpet between tall clumps
+        scaleH = 0.32 + seededRandom(seed * 5 + 3) * 0.28;
+        scaleW = 1.35 + seededRandom(seed * 5 + 4) * 0.7;
       }
 
       const y = getTerrainHeight(x, z, projects);
@@ -353,26 +353,26 @@ export function WindGrassField({ projects, animateWind }: WindGrassFieldProps) {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
 
-    // Wildflowers (buttercup yellow, crisp daisy white, clover rose-pink, soft dandelion cream)
+    // Wildflowers (fluffy white clovers, lilac-purple clovers, white daisies, golden buttercups)
     const flowers = flowerRef.current;
     if (flowers) {
       const flowerPalette = [
-        new THREE.Color('#ffcf33'), // buttercup yellow
-        new THREE.Color('#fffdf7'), // white daisy
-        new THREE.Color('#e58ca6'), // pink clover
-        new THREE.Color('#f2efe4'), // pale dandelion puff
-        new THREE.Color('#ffb703'), // golden honeycup
+        new THREE.Color('#fff9ee'), // white clover globe (abundant in foreground!)
+        new THREE.Color('#fffdf8'), // meadow daisy
+        new THREE.Color('#b57edc'), // purple/lilac clover
+        new THREE.Color('#d991c7'), // soft rose clover
+        new THREE.Color('#ffcf3d'), // golden buttercup
       ];
       let fPlaced = 0;
       let fSeed = 211;
-      const FG_FLOWERS = 180;
+      const FG_FLOWERS = 620;
 
       while (fPlaced < FLOWER_COUNT && fSeed < FLOWER_COUNT * 6) {
         let fx: number;
         let fz: number;
         if (fPlaced < FG_FLOWERS) {
-          fx = (seededRandom(fSeed * 9 + 1) - 0.5) * 12.0;
-          fz = 8.8 + seededRandom(fSeed * 9 + 2) * 4.4;
+          fx = -2.2 + seededRandom(fSeed * 9 + 1) * 14.0;
+          fz = 7.2 + seededRandom(fSeed * 9 + 2) * 6.8;
         } else {
           const r = Math.pow(seededRandom(fSeed * 9 + 1), 0.74) * (FIELD_RADIUS - 3);
           const theta = seededRandom(fSeed * 9 + 2) * Math.PI * 2;
@@ -381,14 +381,11 @@ export function WindGrassField({ projects, animateWind }: WindGrassFieldProps) {
         }
         fSeed++;
 
-        if (Math.hypot(fx, fz - 14.0) < 1.35) continue;
-        const nearClearing = projects.some(
-          (p) => Math.hypot(fx - p.position[0], fz - p.position[1]) < 3.1
-        );
-        if (nearClearing) continue;
+        if (Math.hypot(fx, fz - 16.5) < 1.35) continue;
+        if (Math.hypot(fx - -3.55, fz - 10.2) < 1.7) continue;
 
         const fy = getTerrainHeight(fx, fz, projects);
-        const s = 0.62 + seededRandom(fSeed * 3) * 0.68;
+        const s = (fPlaced < FG_FLOWERS ? 0.85 : 0.65) + seededRandom(fSeed * 3) * 0.75;
         dummy.position.set(fx, fy, fz);
         dummy.rotation.set(0, seededRandom(fSeed * 5) * Math.PI * 2, 0);
         dummy.scale.set(s, s, s);

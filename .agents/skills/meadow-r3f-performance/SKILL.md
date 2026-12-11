@@ -19,16 +19,18 @@ CozyDo runs continuously as the user's Windows desktop across one or more monito
    - **Monitor visible + Eco / Static Wind mode**: `frameloop="demand"` — renders **only** when camera glides, hover highlights change, or `invalidate()` is called.
 2. Never run `setInterval` or unthrottled React state updates inside `useFrame`. Mutate Three.js uniforms and refs directly inside `useFrame((state, delta) => ...)`.
 
-## 2. Stylized 3D Meadow & Grass Rendering
+## 2. Real 3D Watercolor NPR Pipeline & Grass Rendering
 
-1. **Single-Draw-Call Grass (`THREE.InstancedMesh`):**
+1. **Non-Photorealistic Watercolor Shading (`WatercolorMaterial.ts` & `WatercolorPostFX.tsx`):**
+   - Never use raw PBR metallic/roughness materials (`MeshStandardMaterial`)—they look plastic rather than painted.
+   - Use `createWatercolorMaterial()` (3-band artist ramp with periwinkle-violet shadow tint `#635888`, warm golden-apricot highlights, world-space wash granulation, and backlit sunrise Fresnel rim) and convert imported `.glb` assets via `applyWatercolorToObject3D()`.
+   - Keep post-processing in a single merged `<EffectComposer>` (`WatercolorPaperEffect` 4-quadrant Kuwahara + pigment-edge pooling + paper grain + mipmap `<Bloom>`), honoring `graphicsQuality` (`'high' | 'standard' | 'eco'`).
+2. **Single-Draw-Call Grass (`THREE.InstancedMesh`):**
    - Never mount thousands of individual React `<mesh>` nodes for grass or wildflowers.
-   - Use `InstancedMesh` (e.g., 10,000–35,000 low-poly curved 3–4 segment blades per clearing/chunk) and call `instancedMesh.computeBoundingSphere()` so frustum culling works properly.
-2. **GPU Vertex-Shader Wind:**
-   - Keep grass blade root vertices pinned (`uv.y == 0`) on the terrain surface.
-   - Displace upper vertices in the vertex shader using world-space `XZ` coherent waves (combining a slow macro breeze wave + subtle micro flutter driven by a single `uTime` uniform).
-3. **Cozy Lighting & Palette:**
-   - Prefer warm golden-hour / soft daylight hemisphere + directional lighting, gentle distance fog matching the sky horizon, and baked or stylized vertex-color gradients over expensive multi-cascade real-time shadows or heavy post-processing (`SSAO` / high-sample bloom).
+   - Use `InstancedMesh` (90,000 5-segment curved blades + 1,950 clovers/wildflowers) and call `instancedMesh.computeBoundingSphere()` so frustum culling works properly.
+3. **Phase-Synced GPU Vertex-Shader Wind Across Monitors:**
+   - Drive wind uniforms using wall-clock seconds `((performance.timeOrigin + performance.now()) * 0.001) % 3600` so wind gusts ripple continuously across monitor bezels.
+   - Combine `PerspectiveCamera.setViewOffset(...)` centered on the Windows Primary Display (`isPrimary === true`, which hosts the dashboard widgets while secondary monitors render pure continuous 3D meadow graphics).
 
 ## 3. Symmetrical Multi-Monitor Navigation ("Nothing Fixed")
 

@@ -1,16 +1,28 @@
-# CozyDo — 3D Meadow Desktop Workspace for Windows 11
+# CozyDo — Real 3D Watercolor Desktop Workspace for Windows 11
 
-CozyDo replaces **only your Windows desktop background surface** (what you see when minimizing apps or pressing `Win+D`) across **all connected monitors** with a cozy, interactive **3D Meadow**—without altering `explorer.exe`, the Start menu, taskbar, system tray, or your real files.
+CozyDo transforms **only your Windows 11 desktop background surface** (revealed via `Win+D` or minimizing apps) across **all connected monitors** into an interactive, hand-painted **Real 3D Watercolor Meadow**—complete with live Windows 11 theme/accent synchronization, modular desktop productivity widgets, non-destructive local file linking, and 3D meadow companions—without altering `explorer.exe`, your taskbar, Start menu, or original files.
+
+---
+
+## Key Features
+
+- **Real 3D Watercolor Meadow Across All Monitors:** Custom Non-Photorealistic (NPR) Watercolor Toon Shader (apricot sunrise highlights, periwinkle-violet shadows, golden Fresnel rim glow), 90,000 wind-swept grass blades & clovers, cozy smoking-chimney cottage, foreground lantern & mossy rock perch, and single-pass Kuwahara/bloom/paper-grain post-processing.
+- **Primary Display Control + Continuous Panoramic Secondary Displays:** Your Windows Primary Display hosts the spatial dashboard widgets (`Quick Notes`, `Today's Tasks`, `Apps` launcher, `Calendar`, `Weather`, `Projects`, and left navigation rail), while secondary monitors render a seamless, uninterrupted panoramic extension of the same 3D meadow (`camera.setViewOffset`).
+- **Live Windows 11 Theme & Accent Sync:** Automatically adapts frosted Acrylic/Mica glass to Windows Dark/Light mode and tints active controls, checkboxes, and today's calendar date with your live Windows DWM Accent Color.
+- **Modular 3D Animals & Local `.glb` Packs:** Includes built-in 3D watercolor companions (*Marmalade the Sleeping Tabby*, *Sunny Bees & Butterflies*, *Pippin the Clover Bunny*, *Russet the Meadow Fox*) plus zero-rebuild loading of custom `.glb` animal packs from `%LocalAppData%\CozyDo\Packs`.
+- **Zero Idle GPU Drain When Covered:** Automatically detects maximized apps or fullscreen games per monitor and pauses occluded 3D canvases (`frameloop="never"`, `0%` GPU).
+
+---
 
 ## Quick Start
 
-Build both the React Three Fiber 3D Meadow frontend and the `.NET 11` Win32 + WebView2 multi-monitor desktop host (and launch immediately):
+Build both the React Three Fiber 3D Watercolor frontend and the `.NET 11` multi-monitor desktop host (and launch immediately):
 
 ```powershell
 .\build.ps1 -Run
 ```
 
-Or run the compiled standalone executable directly after building:
+Or launch the compiled standalone executable directly:
 
 ```powershell
 .\src\CozyDo.Host\bin\Release\net11.0-windows\CozyDo.exe
@@ -27,17 +39,25 @@ npm run dev
 dotnet run --project src\CozyDo.Host -- --dev
 ```
 
-## Controls & Safety Escape Hatches
+---
 
-- **`Win + D`**: Reveals your CozyDo 3D Meadow across every monitor.
-- **`Win + Alt + D`** (or **Peek Windows Desktop** button / System Tray menu): Temporarily hides CozyDo so you can peek at your untouched native Windows wallpaper and desktop shortcut icons; press `Win + Alt + D` again to return to your Meadow.
-- **System Tray Icon (`CozyDo`)**: Right-click anytime to **Peek Native Windows Desktop**, **Re-anchor Meadow Surfaces**, **Open CozyDo Data Folder** (`%LocalAppData%\CozyDo`), or **Quit CozyDo**.
-- **`Esc`**: Blurs active text inputs, or glides the monitor's camera smoothly back out to the full **Meadow Overview**.
+## Keyboard Shortcuts & Escape Hatches
 
-## 5-Point Windows 11 Acceptance Checklist
+| Shortcut / Action | Behavior |
+| :--- | :--- |
+| **`Win + D`** | Reveals the CozyDo 3D Meadow across all monitors. |
+| **`Win + \`** | **Peek Native Windows Desktop** (hides CozyDo temporarily to reveal your untouched native wallpaper and desktop icons; press `Win + \` again to return). |
+| **`Ctrl + K`** | Opens global workspace **Search** across all project notes, tasks, files, and links. |
+| **`Esc`** | Blurs active text inputs or closes open modal drawers back to the `Home` dashboard. |
+| **System Tray (`CozyDo`)** | Right-click anytime to *Peek Native Desktop*, *Re-anchor Surfaces*, *Open Animal Packs Folder*, *Open Data Folder*, or *Quit CozyDo*. |
 
-1. **`Win+D` Reveal:** With ordinary apps open, press `Win+D`. CozyDo's 3D Meadow appears immediately across all monitors without showing in the taskbar or `Alt+Tab`.
-2. **Focus Without Covering Open Apps:** Keep a half-screen window (like File Explorer) open on one side of a monitor, click **Honey Hill -> Field Notes** on the exposed side, and type. CozyDo receives native keyboard focus while File Explorer stays on top.
-3. **Non-Destructive File & Folder Drag-and-Drop:** Drag any local file or folder from File Explorer onto a meadow clearing. CozyDo saves only its absolute path (`dropEffect = 'link'`). Click the saved reference to open it in its default Windows app—your original file never moves.
-4. **Normal OS Coexistence:** Open a saved URL, use the Windows Start menu, taskbar, and `Alt+Tab`, then press `Win+D` to return to the Meadow.
-5. **Explorer Restart Recovery:** Restart Windows Explorer (`Stop-Process -Name explorer`); CozyDo automatically re-anchors to the new `Progman`/`SHELLDLL_DefView` shell layer and restores its tray icon with all data intact.
+---
+
+## Documentation Map
+
+Detailed technical and user guides live in the [`docs/`](./docs/) directory:
+
+- [**Architecture & Win32 IPC Reference**](./docs/ARCHITECTURE.md) — `.NET 11` desktop-layer mechanics, multi-monitor frustum slicing, occlusion GPU pausing, live Windows theme sync, 3-tier weather location pipeline, and C# ↔ WebView2 message schema.
+- [**Real 3D Watercolor Shader & Asset Pipeline**](./docs/WATERCOLOR_3D_PIPELINE.md) — NPR Watercolor Toon Shader ramps, Kuwahara/bloom/paper-grain post-processing, quality tiers, and Blender/Unity `.glb` export guidelines.
+- [**3D Animal Packs Specification**](./docs/ANIMAL_PACKS_SPEC.md) — `manifest.json` schema, 3D perch slot coordinates, skeletal animation naming conventions, and testing local `.glb` packs in `%LocalAppData%\CozyDo\Packs`.
+- [**User Guide**](./docs/USER_GUIDE.md) — Using dashboard widgets, non-destructive File Explorer drag-and-drop, pinning apps, customizing weather cities, and equipping 3D companions.

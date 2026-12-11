@@ -1,65 +1,75 @@
 import { Canvas } from '@react-three/fiber';
 import { MeadowTerrain } from './MeadowTerrain';
+import { DistantValley } from './DistantValley';
+import { ForegroundPerch } from './ForegroundPerch';
 import { WindGrassField } from './WindGrassField';
-import { ProjectClearing } from './ProjectClearing';
+import { AnimalSanctuary } from './animals/AnimalSanctuary';
+import { WatercolorPostFX } from './WatercolorPostFX';
 import { CameraRig } from './CameraRig';
-import type { CameraPose, MeadowProject, ViewportSlice } from '../types';
+import type {
+  AnimalPackDescriptor,
+  CameraPose,
+  GraphicsQuality,
+  MeadowProject,
+  ViewportSlice,
+} from '../types';
 
 interface MeadowCanvasProps {
   projects: MeadowProject[];
-  selectedProjectId: string | null;
-  onSelectProject: (id: string | null) => void;
+  equippedAnimals: Record<string, string>;
+  packsCatalog: AnimalPackDescriptor[];
   isOccluded: boolean;
   ecoMode: boolean;
+  graphicsQuality: GraphicsQuality;
   viewport?: ViewportSlice;
   remoteCameraPose: CameraPose | null;
+  onPetted?: (message: string) => void;
 }
 
 export function MeadowCanvas({
   projects,
-  selectedProjectId,
-  onSelectProject,
+  equippedAnimals,
+  packsCatalog,
   isOccluded,
   ecoMode,
+  graphicsQuality,
   viewport,
   remoteCameraPose,
+  onPetted,
 }: MeadowCanvasProps) {
-  const frameloop = isOccluded ? 'never' : ecoMode ? 'demand' : 'always';
-  const animateWind = !isOccluded && !ecoMode;
+  const effectiveEco = ecoMode || graphicsQuality === 'eco';
+  const frameloop = isOccluded ? 'never' : effectiveEco ? 'demand' : 'always';
+  const animateWind = !isOccluded && !effectiveEco;
 
   return (
     <div className="meadow-canvas-wrap">
       <Canvas
         frameloop={frameloop}
         dpr={[1, 1.5]}
-        camera={{ position: [0, 2.24, 14.0], fov: 39, near: 0.15, far: 220 }}
+        camera={{ position: [0, 4.45, 16.5], fov: 38, near: 0.15, far: 240 }}
         gl={{ antialias: true, powerPreference: 'low-power' }}
-        onPointerMissed={(e) => {
-          if (e.type === 'click' && selectedProjectId !== null) {
-            onSelectProject(null);
-          }
-        }}
       >
+        <DistantValley projects={projects} animateWind={animateWind} />
         <MeadowTerrain projects={projects} animateWind={animateWind} />
+        <ForegroundPerch projects={projects} animateWind={animateWind} />
         <WindGrassField projects={projects} animateWind={animateWind} />
 
-        {projects.map((proj) => (
-          <ProjectClearing
-            key={proj.id}
-            project={proj}
-            allProjects={projects}
-            isSelected={proj.id === selectedProjectId}
-            onSelect={(id) => onSelectProject(id)}
-            animateWind={animateWind}
-          />
-        ))}
+        <AnimalSanctuary
+          projects={projects}
+          equippedAnimals={equippedAnimals}
+          packsCatalog={packsCatalog}
+          animate={animateWind}
+          onPetted={onPetted}
+        />
 
         <CameraRig
           projects={projects}
-          selectedProjectId={selectedProjectId}
+          selectedProjectId={null}
           viewport={viewport}
           remoteCameraPose={remoteCameraPose}
         />
+
+        <WatercolorPostFX quality={effectiveEco ? 'eco' : graphicsQuality} />
       </Canvas>
     </div>
   );

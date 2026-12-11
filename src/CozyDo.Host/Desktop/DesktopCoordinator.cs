@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using System.Text.Json;
 using CozyDo.Host.Data;
 using CozyDo.Host.Native;
 using Microsoft.Web.WebView2.Core;
@@ -36,10 +37,14 @@ internal sealed class DesktopCoordinator : ApplicationContext
     private CoreWebView2Environment? _webViewEnv;
     private IntPtr _desktopRootHwnd;
     private bool _isPeekingNativeDesktop;
+    private DateTimeOffset _lastPeekNotificationAt = DateTimeOffset.MinValue;
     private string? _lastCameraSyncJson;
     private string? _lastSettingsJson;
+    private string _cachedThemeJson = string.Empty;
+    private string _cachedPacksJson = string.Empty;
 
     public WorkspaceStore Store { get; }
+    public PackRegistry Packs { get; }
     public bool IsDesktopRaised { get; private set; }
 
     public DesktopCoordinator(string? devServerUrl, bool smokeTest)
@@ -48,12 +53,16 @@ internal sealed class DesktopCoordinator : ApplicationContext
         _smokeTest = smokeTest;
         _wwwrootPath = ResolveWwwrootPath();
         Store = new WorkspaceStore();
+        Packs = new PackRegistry(Store.StorageDirectory);
+        _cachedThemeJson = BuildThemeSyncJson();
+        _cachedPacksJson = BuildPacksCatalogJson();
 
         // 1. Register emergency & convenience System Tray icon BEFORE locking any desktop surface
-        _peekMenuItem = new ToolStripMenuItem("Peek Native Windows Desktop (Win+Alt+D)", null, (_, _) => TogglePeekNativeDesktop());
+        _peekMenuItem = new ToolStripMenuItem("Peek Native Windows Desktop (Win+\\)", null, (_, _) => TogglePeekNativeDesktop());
         var contextMenu = new ContextMenuStrip();
         contextMenu.Items.Add(_peekMenuItem);
         contextMenu.Items.Add(new ToolStripMenuItem("Re-anchor Meadow Surfaces", null, (_, _) => RebindShellAndAnchor()));
+        contextMenu.Items.Add(new ToolStripMenuItem("Open Animal Packs Folder", null, (_, _) => WorkspaceStore.OpenWithWindowsDefault(Packs.PacksDirectory)));
         contextMenu.Items.Add(new ToolStripMenuItem("Open CozyDo Data Folder", null, (_, _) => WorkspaceStore.OpenWithWindowsDefault(Store.StorageDirectory)));
         contextMenu.Items.Add(new ToolStripSeparator());
         contextMenu.Items.Add(new ToolStripMenuItem("Quit CozyDo", null, (_, _) => ExitThread()));
@@ -61,7 +70,7 @@ internal sealed class DesktopCoordinator : ApplicationContext
         _trayIcon = new NotifyIcon
         {
             Icon = CreateMeadowTrayIcon(),
-            Text = "CozyDo — 3D Meadow Desktop (Win+Alt+D to Peek)",
+            Text = "CozyDo — 3D Meadow (Win+\\ to Peek)",
             ContextMenuStrip = contextMenu,
             Visible = true
         };
@@ -70,13 +79,22 @@ internal sealed class DesktopCoordinator : ApplicationContext
             if (_isPeekingNativeDesktop) TogglePeekNativeDesktop();
         };
 
-        // 2. Hidden Win32 message sink for TaskbarCreated (Explorer restart), WM_DISPLAYCHANGE, and Win+Alt+D
+        // 2. Hidden Win32 message sink for TaskbarCreated (Explorer restart), WM_DISPLAYCHANGE, and Peek hotkey (Win+\)
         _messageWindow = new SystemEventWindow(this);
-        _ = Win32Interop.RegisterHotKey(
+        bool hotkeyRegistered = Win32Interop.RegisterHotKey(
             _messageWindow.Handle,
             HOTKEY_ID_PEEK,
-            Win32Interop.MOD_WIN | Win32Interop.MOD_ALT | Win32Interop.MOD_NOREPEAT,
-            (uint)Keys.D);
+            Win32Interop.MOD_WIN | Win32Interop.MOD_NOREPEAT,
+            (uint)Keys.OemPipe);
+        if (!hotkeyRegistered)
+        {
+            // Fallback if another app claimed Win+\
+            _ = Win32Interop.RegisterHotKey(
+                _messageWindow.Handle,
+                HOTKEY_ID_PEEK,
+                Win32Interop.MOD_CONTROL | Win32Interop.MOD_ALT | Win32Interop.MOD_SHIFT | Win32Interop.MOD_NOREPEAT,
+                (uint)Keys.D);
+        }
 
         // 3. Foreground WinEventHook to detect Win+D ("Show Desktop" raises Progman/WorkerW)
         _foregroundHookDelegate = OnSystemForegroundChanged;
@@ -456,6 +474,57 @@ internal sealed class DesktopCoordinator : ApplicationContext
         }
     }
 
+    public void AddPinnedAppsAndBroadcast(IEnumerable<string> paths, DesktopSurfaceForm originSurface)
+    {
+        int added = Store.AddPinnedApps(paths);
+        string json = Store.GetSnapshotJson();
+        foreach (var surface in _surfaces.Values)
+        {
+            surface.BroadcastWorkspaceJson(json);
+        }
+
+        if (added > 0)
+        {
+            originSurface.SendToast($"Pinned {added} app{(added == 1 ? "" : "s")} to Apps launcher");
+        }
+    }
+
+    public string GetThemeSyncJson() => _cachedThemeJson;
+    public string GetPacksCatalogJson() => _cachedPacksJson;
+
+    public void RefreshAndBroadcastWindowsTheme()
+    {
+        string next = BuildThemeSyncJson();
+        if (next == _cachedThemeJson) return;
+        _cachedThemeJson = next;
+        foreach (var surface in _surfaces.Values)
+        {
+            surface.SendRawJsonMessage(_cachedThemeJson);
+        }
+    }
+
+    public void RefreshAndBroadcastPacks(DesktopSurfaceForm? originSurface = null)
+    {
+        _cachedPacksJson = BuildPacksCatalogJson();
+        foreach (var surface in _surfaces.Values)
+        {
+            surface.SendRawJsonMessage(_cachedPacksJson);
+        }
+        originSurface?.SendToast("Refreshed local 3D Animal Packs catalog");
+    }
+
+    private static string BuildThemeSyncJson()
+    {
+        var theme = WindowsThemeService.ReadCurrentTheme();
+        return JsonSerializer.Serialize(new { type = "theme.sync", theme }, WorkspaceStore.JsonOptions);
+    }
+
+    private string BuildPacksCatalogJson()
+    {
+        var packs = Packs.LoadCatalog();
+        return JsonSerializer.Serialize(new { type = "packs.catalog", packs }, WorkspaceStore.JsonOptions);
+    }
+
     public void TogglePeekNativeDesktop()
     {
         _isPeekingNativeDesktop = !_isPeekingNativeDesktop;
@@ -468,11 +537,16 @@ internal sealed class DesktopCoordinator : ApplicationContext
                 surface.SetOccluded(true);
                 surface.Hide();
             }
-            _trayIcon.ShowBalloonTip(
-                2200,
-                "Peeking at Native Windows Desktop",
-                "Press Win+Alt+D or click the CozyDo tray icon to return to your 3D Meadow.",
-                ToolTipIcon.Info);
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            if ((now - _lastPeekNotificationAt) >= TimeSpan.FromSeconds(30))
+            {
+                _lastPeekNotificationAt = now;
+                _trayIcon.ShowBalloonTip(
+                    2200,
+                    "Peeking at Native Windows Desktop",
+                    "Press Win+\\ or click the CozyDo tray icon to return to your 3D Meadow.",
+                    ToolTipIcon.Info);
+            }
         }
         else
         {
@@ -594,7 +668,15 @@ internal sealed class DesktopCoordinator : ApplicationContext
 
             if (m.Msg is Win32Interop.WM_DISPLAYCHANGE or Win32Interop.WM_SETTINGCHANGE)
             {
+                if (m.Msg == Win32Interop.WM_SETTINGCHANGE)
+                {
+                    _owner.RefreshAndBroadcastWindowsTheme();
+                }
                 _ = _owner.ReconcileMonitorsAsync();
+            }
+            else if (m.Msg == Win32Interop.WM_DWMCOLORIZATIONCOLORCHANGED)
+            {
+                _owner.RefreshAndBroadcastWindowsTheme();
             }
             else if (m.Msg == Win32Interop.WM_HOTKEY && (int)m.WParam == HOTKEY_ID_PEEK)
             {

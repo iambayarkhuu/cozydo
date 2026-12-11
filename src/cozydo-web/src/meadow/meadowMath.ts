@@ -6,10 +6,10 @@ export function getRawHillHeight(x: number, z: number): number {
     Math.sin((x + z) * 0.055 + 0.8) * 1.25 +
     Math.cos(x * 0.16 - z * 0.14) * 0.42;
 
-  // Gentle bowl uplift toward outer horizon hills so the meadow feels cradled and cozy
+  // Gentle bowl uplift toward outer horizon hills (reduced by 60% -> 0.4x scale)
   const distSq = x * x + z * z;
   const rim = Math.max(0, (distSq - 320) * 0.0042);
-  return macro + Math.min(rim, 4.5) - 0.5;
+  return (macro + Math.min(rim, 4.5) - 0.5) * 0.4;
 }
 
 export function getTerrainHeight(

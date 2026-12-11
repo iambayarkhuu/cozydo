@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CozyDo.Host.Desktop;
 
 namespace CozyDo.Host.Data;
 
@@ -27,6 +28,31 @@ public sealed class ProjectFileRef
     public string AddedAt { get; set; } = string.Empty;
 }
 
+public sealed class PinnedAppItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string TargetPath { get; set; } = string.Empty;
+    public string? IconDataUrl { get; set; }
+}
+
+public sealed class WeatherOverrideConfig
+{
+    public string City { get; set; } = string.Empty;
+    public double Latitude { get; set; }
+    public double Longitude { get; set; }
+}
+
+public sealed class CozyPreferences
+{
+    public string BrandTitle { get; set; } = "Cozee";
+    public string GreetingSubtitle { get; set; } = "Have a productive and cozy day ♡";
+    public string ThemeMode { get; set; } = "system"; // "system" | "dark" | "light"
+    public string GraphicsQuality { get; set; } = "high"; // "high" | "standard" | "eco"
+    public bool EcoMode { get; set; }
+    public WeatherOverrideConfig? WeatherOverride { get; set; }
+}
+
 public sealed class MeadowProject
 {
     public string Id { get; set; } = string.Empty;
@@ -43,8 +69,12 @@ public sealed class MeadowProject
 
 public sealed class WorkspaceState
 {
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = 2;
+    public string ActiveProjectId { get; set; } = "honey-hill";
     public List<MeadowProject> Projects { get; set; } = [];
+    public List<PinnedAppItem> PinnedApps { get; set; } = [];
+    public Dictionary<string, string> EquippedAnimals { get; set; } = new();
+    public CozyPreferences Preferences { get; set; } = new();
 }
 
 public sealed class WorkspaceStore
@@ -94,6 +124,7 @@ public sealed class WorkspaceStore
     {
         lock (_gate)
         {
+            ShellIconExtractor.PopulateMissingIcons(next.PinnedApps);
             _current = next;
             PersistLocked();
         }
@@ -110,6 +141,7 @@ public sealed class WorkspaceStore
         lock (_gate)
         {
             var project = _current.Projects.FirstOrDefault(p => p.Id == projectId)
+                          ?? _current.Projects.FirstOrDefault(p => p.Id == _current.ActiveProjectId)
                           ?? _current.Projects.FirstOrDefault();
             if (project is null)
             {
@@ -150,6 +182,42 @@ public sealed class WorkspaceStore
             }
 
             return (added, project.Name);
+        }
+    }
+
+    public int AddPinnedApps(IEnumerable<string> rawPaths)
+    {
+        lock (_gate)
+        {
+            int added = 0;
+            foreach (string raw in rawPaths)
+            {
+                if (string.IsNullOrWhiteSpace(raw)) continue;
+                string fullPath = raw.Trim();
+                if (!File.Exists(fullPath)) continue;
+
+                bool exists = _current.PinnedApps.Any(
+                    a => string.Equals(a.TargetPath, fullPath, StringComparison.OrdinalIgnoreCase));
+                if (exists) continue;
+
+                string label = Path.GetFileNameWithoutExtension(fullPath);
+                if (string.IsNullOrWhiteSpace(label)) label = Path.GetFileName(fullPath);
+
+                _current.PinnedApps.Add(new PinnedAppItem
+                {
+                    Id = $"app-{Guid.NewGuid():N}"[..10],
+                    Name = label,
+                    TargetPath = fullPath,
+                    IconDataUrl = ShellIconExtractor.GetIconDataUrl(fullPath)
+                });
+                added++;
+            }
+
+            if (added > 0)
+            {
+                PersistLocked();
+            }
+            return added;
         }
     }
 
@@ -215,6 +283,12 @@ public sealed class WorkspaceStore
                 var parsed = JsonSerializer.Deserialize<WorkspaceState>(json, JsonOptions);
                 if (parsed is { Projects.Count: > 0 })
                 {
+                    bool migrated = UpgradeStateIfNeeded(parsed);
+                    _current = parsed;
+                    if (migrated)
+                    {
+                        PersistLocked();
+                    }
                     return parsed;
                 }
             }
@@ -230,6 +304,63 @@ public sealed class WorkspaceStore
         return seeded;
     }
 
+    private static bool UpgradeStateIfNeeded(WorkspaceState state)
+    {
+        bool changed = false;
+
+        if (string.IsNullOrWhiteSpace(state.ActiveProjectId) ||
+            !state.Projects.Any(p => p.Id == state.ActiveProjectId))
+        {
+            state.ActiveProjectId = state.Projects[0].Id;
+            changed = true;
+        }
+
+        state.Preferences ??= new CozyPreferences();
+        if (string.IsNullOrWhiteSpace(state.Preferences.BrandTitle))
+        {
+            state.Preferences.BrandTitle = "Cozee";
+            changed = true;
+        }
+        if (string.IsNullOrWhiteSpace(state.Preferences.ThemeMode))
+        {
+            state.Preferences.ThemeMode = "system";
+            changed = true;
+        }
+        if (string.IsNullOrWhiteSpace(state.Preferences.GraphicsQuality))
+        {
+            state.Preferences.GraphicsQuality = "high";
+            changed = true;
+        }
+
+        if (state.PinnedApps is null || state.PinnedApps.Count == 0)
+        {
+            state.PinnedApps = ShellIconExtractor.DiscoverDefaultPinnedApps();
+            changed = true;
+        }
+        else
+        {
+            ShellIconExtractor.PopulateMissingIcons(state.PinnedApps);
+        }
+
+        if (state.EquippedAnimals is null || state.EquippedAnimals.Count == 0)
+        {
+            state.EquippedAnimals = new Dictionary<string, string>
+            {
+                ["perch_rock_left"] = "ginger-cat",
+                ["air_lantern_left"] = "honey-bee"
+            };
+            changed = true;
+        }
+
+        if (state.Version < 2)
+        {
+            state.Version = 2;
+            changed = true;
+        }
+
+        return changed;
+    }
+
     private void PersistLocked()
     {
         string tmp = _workspacePath + ".tmp";
@@ -240,7 +371,22 @@ public sealed class WorkspaceStore
 
     private static WorkspaceState CreateSeededWorkspace() => new()
     {
-        Version = 1,
+        Version = 2,
+        ActiveProjectId = "honey-hill",
+        PinnedApps = ShellIconExtractor.DiscoverDefaultPinnedApps(),
+        EquippedAnimals = new Dictionary<string, string>
+        {
+            ["perch_rock_left"] = "ginger-cat",
+            ["air_lantern_left"] = "honey-bee"
+        },
+        Preferences = new CozyPreferences
+        {
+            BrandTitle = "Cozee",
+            GreetingSubtitle = "Have a productive and cozy day ♡",
+            ThemeMode = "system",
+            GraphicsQuality = "high",
+            EcoMode = false
+        },
         Projects =
         [
             new MeadowProject
@@ -251,12 +397,14 @@ public sealed class WorkspaceStore
                 Color = "#f4b942",
                 Landmark = "beehive",
                 Position = [-8.5, -3.0],
-                Notes = "Art direction notes:\n• Warm golden-hour sunlight filtering through tall meadow grass\n• Hand-painted wooden signposts & gentle breeze gusts\n• Drag local Unity scenes, folders, or notes right onto this clearing!",
+                Notes = "Finish Honey Hill build\nReview watercolor shader lighting\nPlan next seasonal meadow update",
                 Tasks =
                 [
-                    new ProjectTask { Id = "hh-1", Text = "Tune wind sway shader speed & sunlit blade tips", Done = true },
-                    new ProjectTask { Id = "hh-2", Text = "Drag a file or folder from File Explorer onto Honey Hill", Done = false },
-                    new ProjectTask { Id = "hh-3", Text = "Test typing notes after pressing Win+D", Done = false }
+                    new ProjectTask { Id = "hh-1", Text = "Fix UI alignment", Done = true },
+                    new ProjectTask { Id = "hh-2", Text = "Update game assets", Done = true },
+                    new ProjectTask { Id = "hh-3", Text = "Write blog post", Done = false },
+                    new ProjectTask { Id = "hh-4", Text = "Check server logs", Done = false },
+                    new ProjectTask { Id = "hh-5", Text = "Plan marketing", Done = false }
                 ],
                 Links =
                 [
@@ -265,36 +413,35 @@ public sealed class WorkspaceStore
             },
             new MeadowProject
             {
-                Id = "cozydo-desk",
-                Name = "CozyDo Workspace",
-                Subtitle = "Windows 11 desktop meadow organizer",
-                Color = "#e07a5f",
-                Landmark = "campfire",
+                Id = "portfolio-proj",
+                Name = "Portfolio",
+                Subtitle = "Design showcase & case studies",
+                Color = "#4ea8de",
+                Landmark = "windmill",
                 Position = [8.0, -2.0],
-                Notes = "Windows 11 Desktop Acceptance Tests:\n1. Press Win+D -> CozyDo meadow appears immediately\n2. Click here & type while File Explorer sits open next to it\n3. Drag files/folders from Explorer -> opens in default app, original stays in place!",
+                Notes = "Capture cozy golden-hour screenshots\nWrite short technical writeup on Windows 11 desktop layering",
                 Tasks =
                 [
-                    new ProjectTask { Id = "cd-1", Text = "Verify Win+D reveal on all monitors", Done = false },
-                    new ProjectTask { Id = "cd-2", Text = "Verify keyboard focus without covering open windows", Done = false },
-                    new ProjectTask { Id = "cd-3", Text = "Verify Explorer file/folder link drop", Done = false }
+                    new ProjectTask { Id = "pf-1", Text = "Record multi-monitor meadow showcase", Done = false },
+                    new ProjectTask { Id = "pf-2", Text = "Polish typography & color palette", Done = false }
                 ],
                 Links =
                 [
-                    new ProjectLink { Id = "cd-lnk-1", Title = "React Three Fiber Docs", Url = "https://r3f.pmnd.rs/" }
+                    new ProjectLink { Id = "pf-lnk-1", Title = "React Three Fiber Docs", Url = "https://r3f.pmnd.rs/" }
                 ]
             },
             new MeadowProject
             {
-                Id = "sunlit-study",
-                Name = "Sunlit Reading Nook",
-                Subtitle = "Research links, inspirations & sketches",
-                Color = "#7fb069",
+                Id = "personal-nook",
+                Name = "Personal",
+                Subtitle = "Reading list, sketches & daily life",
+                Color = "#a56cc1",
                 Landmark = "picnic",
                 Position = [0.2, -11.0],
-                Notes = "Every monitor navigates independently across the meadow while sharing all projects live.",
+                Notes = "Weekend reading & cozy soundtrack inspirations\nDrop local reference folders right onto the desktop anytime",
                 Tasks =
                 [
-                    new ProjectTask { Id = "sr-1", Text = "Try opening different clearings on different monitors", Done = false }
+                    new ProjectTask { Id = "ps-1", Text = "Organize desktop reference folders", Done = false }
                 ]
             }
         ]
