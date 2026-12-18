@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>CozyDo Chrome Bridge</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="popup-shell">
+      <header class="popup-head">
+        <div class="brand-row">
+          <img src="icons/icon32.png" alt="" width="22" height="22" />
+          <strong>CozyDo Meadow</strong>
+        </div>
+        <span id="conn-pill" class="conn-pill offline">Connecting...</span>
+      </header>
+
+      <section class="card">
+        <div class="card-title">This Chrome Window</div>
+        <div id="attached-banner" class="attached-banner hidden"></div>
+
+        <div class="row">
+          <select id="project-select" aria-label="Target CozyDo Project"></select>
+          <button id="attach-btn" type="button" class="btn primary">Attach Window</button>
+        </div>
+
+        <label id="autosync-wrap" class="toggle-row hidden">
+          <input id="autosync-check" type="checkbox" checked />
+          <span>Auto-save opened tabs to Project Links</span>
+        </label>
+      </section>
+
+      <section class="card">
+        <div class="card-title">Manual Tab Save</div>
+        <div class="btn-pair">
+          <button id="save-tab-btn" type="button" class="btn secondary">+ Save Current Tab</button>
+          <button id="save-all-btn" type="button" class="btn secondary">+ Save All Tabs</button>
+        </div>
+        <div id="status-note" class="status-note"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">Project Chrome Windows</div>
+        <ul id="projects-list" class="projects-list"></ul>
+      </section>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

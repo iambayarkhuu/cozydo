@@ -43,6 +43,47 @@ public sealed class WeatherOverrideConfig
     public double Longitude { get; set; }
 }
 
+public sealed class ChromeTabItem
+{
+    public int TabId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Url { get; set; } = string.Empty;
+    public string? FavIconUrl { get; set; }
+    public bool Pinned { get; set; }
+    public bool Active { get; set; }
+    public string? GroupKey { get; set; }
+}
+
+public sealed class ChromeTabGroupItem
+{
+    public string GroupKey { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Color { get; set; } = "grey";
+    public bool Collapsed { get; set; }
+}
+
+public sealed class ChromeWindowBounds
+{
+    public int Left { get; set; }
+    public int Top { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public string State { get; set; } = "normal";
+}
+
+public sealed class ProjectChromeSession
+{
+    public bool IsAttached { get; set; }
+    public int? LiveWindowId { get; set; }
+    public string? LastSessionId { get; set; }
+    public bool LastClosedWasTabSession { get; set; }
+    public bool AutoSyncToLinks { get; set; } = true;
+    public ChromeWindowBounds? Bounds { get; set; }
+    public List<ChromeTabItem> Tabs { get; set; } = [];
+    public List<ChromeTabGroupItem> TabGroups { get; set; } = [];
+    public string? UpdatedAt { get; set; }
+}
+
 public sealed class CozyPreferences
 {
     public string BrandTitle { get; set; } = "Cozee";
@@ -65,6 +106,7 @@ public sealed class MeadowProject
     public List<ProjectTask> Tasks { get; set; } = [];
     public List<ProjectLink> Links { get; set; } = [];
     public List<ProjectFileRef> FileRefs { get; set; } = [];
+    public ProjectChromeSession? ChromeSession { get; set; }
 }
 
 public sealed class WorkspaceState
@@ -125,9 +167,222 @@ public sealed class WorkspaceStore
         lock (_gate)
         {
             ShellIconExtractor.PopulateMissingIcons(next.PinnedApps);
+            foreach (var nextProj in next.Projects)
+            {
+                var existing = _current.Projects.FirstOrDefault(p => p.Id == nextProj.Id);
+                if (existing?.ChromeSession is not null && nextProj.ChromeSession is null)
+                {
+                    nextProj.ChromeSession = existing.ChromeSession;
+                }
+            }
             _current = next;
             PersistLocked();
         }
+    }
+
+    public bool ClearAllLiveChromeWindowIds()
+    {
+        lock (_gate)
+        {
+            bool changed = false;
+            foreach (var p in _current.Projects)
+            {
+                if (p.ChromeSession?.LiveWindowId is not null)
+                {
+                    p.ChromeSession.LiveWindowId = null;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                PersistLocked();
+            }
+            return changed;
+        }
+    }
+
+    public (int AddedCount, string ProjectName) AddProjectLinks(
+        string? projectId,
+        IEnumerable<(string Url, string? Title)> items)
+    {
+        lock (_gate)
+        {
+            var project = (!string.IsNullOrWhiteSpace(projectId)
+                              ? _current.Projects.FirstOrDefault(p => p.Id == projectId)
+                              : null)
+                          ?? _current.Projects.FirstOrDefault(p => p.Id == _current.ActiveProjectId)
+                          ?? _current.Projects.FirstOrDefault();
+            if (project is null) return (0, string.Empty);
+
+            int added = 0;
+            foreach (var (rawUrl, rawTitle) in items)
+            {
+                if (!IsSyncableHttpUrl(rawUrl)) continue;
+                string url = rawUrl.Trim();
+                bool exists = project.Links.Any(l => string.Equals(NormalizeUrlKey(l.Url), NormalizeUrlKey(url), StringComparison.OrdinalIgnoreCase));
+                if (exists) continue;
+
+                string title = !string.IsNullOrWhiteSpace(rawTitle) ? rawTitle.Trim() : TryExtractHost(url);
+                project.Links.Add(new ProjectLink
+                {
+                    Id = $"lnk-{Guid.NewGuid():N}"[..12],
+                    Title = title,
+                    Url = url
+                });
+                added++;
+            }
+
+            if (added > 0)
+            {
+                PersistLocked();
+            }
+
+            return (added, project.Name);
+        }
+    }
+
+    public bool SetProjectChromeAutoSync(string projectId, bool autoSync)
+    {
+        lock (_gate)
+        {
+            var project = _current.Projects.FirstOrDefault(p => p.Id == projectId);
+            if (project is null) return false;
+
+            project.ChromeSession ??= new ProjectChromeSession();
+            project.ChromeSession.AutoSyncToLinks = autoSync;
+
+            if (autoSync && project.ChromeSession.Tabs.Count > 0)
+            {
+                SyncHttpTabsIntoProjectLinksLocked(project, project.ChromeSession.Tabs);
+            }
+
+            PersistLocked();
+            return true;
+        }
+    }
+
+    public bool DetachProjectChromeWindow(string projectId)
+    {
+        lock (_gate)
+        {
+            var project = _current.Projects.FirstOrDefault(p => p.Id == projectId);
+            if (project?.ChromeSession is null) return false;
+
+            project.ChromeSession.IsAttached = false;
+            project.ChromeSession.LiveWindowId = null;
+            project.ChromeSession.LastSessionId = null;
+            project.ChromeSession.LastClosedWasTabSession = false;
+            PersistLocked();
+            return true;
+        }
+    }
+
+    public string? ApplyChromeWindowSnapshot(
+        string projectId,
+        int? liveWindowId,
+        bool isAttached,
+        string? lastSessionId,
+        bool? lastClosedWasTabSession,
+        ChromeWindowBounds? bounds,
+        List<ChromeTabItem>? tabs,
+        List<ChromeTabGroupItem>? tabGroups,
+        bool preserveTabsIfNullOrEmpty = false)
+    {
+        lock (_gate)
+        {
+            var project = _current.Projects.FirstOrDefault(p => p.Id == projectId);
+            if (project is null) return null;
+
+            // Ensure no two projects claim the exact same live Chrome windowId simultaneously
+            if (liveWindowId is int winId)
+            {
+                foreach (var other in _current.Projects)
+                {
+                    if (other.Id != projectId && other.ChromeSession?.LiveWindowId == winId)
+                    {
+                        other.ChromeSession.LiveWindowId = null;
+                    }
+                }
+            }
+
+            var session = project.ChromeSession ?? new ProjectChromeSession();
+            session.IsAttached = isAttached;
+            session.LiveWindowId = liveWindowId;
+
+            if (lastSessionId is not null)
+            {
+                session.LastSessionId = string.IsNullOrWhiteSpace(lastSessionId) ? null : lastSessionId;
+            }
+            if (lastClosedWasTabSession.HasValue)
+            {
+                session.LastClosedWasTabSession = lastClosedWasTabSession.Value;
+            }
+            if (bounds is not null && bounds.Width > 80 && bounds.Height > 80)
+            {
+                session.Bounds = bounds;
+            }
+
+            if (tabs is not null && !(preserveTabsIfNullOrEmpty && tabs.Count == 0))
+            {
+                session.Tabs = tabs;
+                if (session.AutoSyncToLinks && liveWindowId.HasValue)
+                {
+                    SyncHttpTabsIntoProjectLinksLocked(project, tabs);
+                }
+            }
+
+            if (tabGroups is not null && !(preserveTabsIfNullOrEmpty && tabGroups.Count == 0 && (tabs is null || tabs.Count == 0)))
+            {
+                session.TabGroups = tabGroups;
+            }
+
+            session.UpdatedAt = DateTimeOffset.UtcNow.ToString("O");
+            project.ChromeSession = session;
+            PersistLocked();
+            return project.Name;
+        }
+    }
+
+    private static void SyncHttpTabsIntoProjectLinksLocked(MeadowProject project, IEnumerable<ChromeTabItem> tabs)
+    {
+        foreach (var t in tabs)
+        {
+            if (!IsSyncableHttpUrl(t.Url)) continue;
+            string key = NormalizeUrlKey(t.Url);
+            var existing = project.Links.FirstOrDefault(l =>
+                string.Equals(NormalizeUrlKey(l.Url), key, StringComparison.OrdinalIgnoreCase));
+            if (existing is null)
+            {
+                project.Links.Add(new ProjectLink
+                {
+                    Id = $"lnk-{Guid.NewGuid():N}"[..12],
+                    Title = !string.IsNullOrWhiteSpace(t.Title) ? t.Title.Trim() : TryExtractHost(t.Url),
+                    Url = t.Url.Trim()
+                });
+            }
+            else if (!string.IsNullOrWhiteSpace(t.Title) &&
+                     (string.IsNullOrWhiteSpace(existing.Title) || existing.Title == existing.Url))
+            {
+                existing.Title = t.Title.Trim();
+            }
+        }
+    }
+
+    public static bool IsSyncableHttpUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        return url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+               url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string NormalizeUrlKey(string url) => url.Trim().TrimEnd('/');
+
+    private static string TryExtractHost(string url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var u) && !string.IsNullOrWhiteSpace(u.Host)
+            ? u.Host
+            : url;
     }
 
     /// <summary>

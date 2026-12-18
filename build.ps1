@@ -1,9 +1,15 @@
 param(
-    [switch]$Run
+    [switch]$Run,
+    [switch]$Installer
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = $PSScriptRoot
+
+if ($Installer) {
+    & (Join-Path $repoRoot "installer\build-installer.ps1")
+    exit $LASTEXITCODE
+}
 
 Write-Host "==> [1/2] Building CozyDo 3D Meadow Frontend (Vite + React Three Fiber)..." -ForegroundColor Cyan
 Push-Location (Join-Path $repoRoot "src\cozydo-web")

@@ -9,6 +9,7 @@
 *.sln.docstates
 .vs/
 src/CozyDo.Host/wwwroot/
+installer/staging/
 
 # Node / Vite / TypeScript
 node_modules/

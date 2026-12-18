@@ -20,6 +20,10 @@ internal static class Win32Interop
     public const int WM_DWMCOLORIZATIONCOLORCHANGED = 0x0320;
 
     public const int SC_MINIMIZE = 0xF020;
+    public const int SW_RESTORE = 9;
+    public const uint ASFW_ANY = 0xFFFFFFFF;
+    public const int STD_INPUT_HANDLE = -10;
+    public const int STD_OUTPUT_HANDLE = -11;
 
     public static readonly IntPtr HWND_TOP = IntPtr.Zero;
     public static readonly IntPtr HWND_BOTTOM = new(1);
@@ -119,6 +123,30 @@ internal static class Win32Interop
     public static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool AllowSetForegroundWindow(uint dwProcessId);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern IntPtr GetStdHandle(int nStdHandle);
+
+    [DllImport("user32.dll")]
     public static extern bool IsWindowVisible(IntPtr hWnd);
 
     [DllImport("user32.dll")]
@@ -191,6 +219,93 @@ internal static class Win32Interop
         var sb = new StringBuilder(256);
         int len = GetClassName(hWnd, sb, sb.Capacity);
         return len > 0 ? sb.ToString(0, len) : string.Empty;
+    }
+
+    public static string GetWindowTitleString(IntPtr hWnd)
+    {
+        if (hWnd == IntPtr.Zero) return string.Empty;
+        var sb = new StringBuilder(512);
+        int len = GetWindowText(hWnd, sb, sb.Capacity);
+        return len > 0 ? sb.ToString(0, len) : string.Empty;
+    }
+
+    /// <summary>
+    /// Grants Windows 11 foreground activation permission so chrome.exe can raise its window
+    /// immediately without merely flashing orange on the taskbar.
+    /// </summary>
+    public static void GrantForegroundActivation()
+    {
+        _ = AllowSetForegroundWindow(ASFW_ANY);
+    }
+
+    /// <summary>
+    /// Brings a matching Chrome window (Chrome_WidgetWin_1) cleanly to the foreground on Windows 11,
+    /// unminimizing if needed and bypassing taskbar-flash restrictions when triggered from CozyDo.
+    /// </summary>
+    public static bool TryFocusChromeWindow(string? activeTabTitleHint = null)
+    {
+        GrantForegroundActivation();
+
+        IntPtr bestMatch = IntPtr.Zero;
+        IntPtr anyChrome = IntPtr.Zero;
+
+        EnumWindows((hWnd, _) =>
+        {
+            if (!IsWindowVisible(hWnd) || IsWindowCloaked(hWnd)) return true;
+            if (GetClassNameString(hWnd) != "Chrome_WidgetWin_1") return true;
+
+            string title = GetWindowTitleString(hWnd);
+            if (string.IsNullOrWhiteSpace(title)) return true;
+            if (!title.Contains("Chrome", StringComparison.OrdinalIgnoreCase)) return true;
+
+            if (anyChrome == IntPtr.Zero)
+            {
+                anyChrome = hWnd;
+            }
+
+            if (!string.IsNullOrWhiteSpace(activeTabTitleHint) &&
+                title.Contains(activeTabTitleHint, StringComparison.OrdinalIgnoreCase))
+            {
+                bestMatch = hWnd;
+                return false;
+            }
+
+            return true;
+        }, IntPtr.Zero);
+
+        IntPtr target = bestMatch != IntPtr.Zero ? bestMatch : anyChrome;
+        if (target == IntPtr.Zero) return false;
+
+        if (IsIconic(target))
+        {
+            _ = ShowWindow(target, SW_RESTORE);
+        }
+
+        if (SetForegroundWindow(target))
+        {
+            return true;
+        }
+
+        IntPtr fg = GetForegroundWindow();
+        uint currentThread = GetCurrentThreadId();
+        uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out _) : 0;
+        bool attached = false;
+        try
+        {
+            if (fgThread != 0 && fgThread != currentThread)
+            {
+                attached = AttachThreadInput(currentThread, fgThread, true);
+            }
+            _ = SetForegroundWindow(target);
+            return GetForegroundWindow() == target;
+        }
+        finally
+        {
+            if (attached)
+            {
+                _ = AttachThreadInput(currentThread, fgThread, false);
+            }
+        }
     }
 
     public static bool IsWindowCloaked(IntPtr hWnd)

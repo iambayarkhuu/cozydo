@@ -1,6 +1,7 @@
 import type {
   AnimalPackDescriptor,
   CameraPose,
+  ChromeBridgeStatusPayload,
   ClearingLandmark,
   HostToWebMessage,
   MeadowProject,
@@ -39,6 +40,14 @@ declare global {
 
 const DEV_STORAGE_KEY = 'cozydo.workspace.v2';
 const DEV_CHANNEL_NAME = 'cozydo-multi-monitor-sync';
+
+export const DEFAULT_CHROME_STATUS: ChromeBridgeStatusPayload = {
+  connected: false,
+  extensionId: 'kenmapfilccgnlbfkldfbnhmbmgifeal',
+  extensionDirectory: 'chrome-extension',
+  nativeHostRegistered: false,
+  openWindows: [],
+};
 
 export const DEFAULT_THEME: WindowsThemePayload = {
   isDark: true,
@@ -284,6 +293,8 @@ class HostBridge {
       this.emit({ type: 'monitor.info', info });
       this.emit({ type: 'theme.sync', theme: DEFAULT_THEME });
       this.emit({ type: 'packs.catalog', packs: DEFAULT_PACKS });
+      this.emit({ type: 'startup.sync', enabled: false });
+      this.emit({ type: 'chrome.status', status: DEFAULT_CHROME_STATUS });
       this.emit({ type: 'workspace.sync', state: loadDevWorkspace() });
     }
   }
@@ -490,6 +501,87 @@ class HostBridge {
       window.chrome.webview.postMessage({
         type: 'desktop.peek',
       });
+    }
+  }
+
+  public setStartWithWindows(enabled: boolean) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'startup.set', enabled });
+    } else {
+      this.emit({ type: 'startup.sync', enabled });
+    }
+  }
+
+  public chromeRefreshWindows() {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.refreshWindows' });
+    }
+  }
+
+  public chromeAttachWindow(projectId: string, windowId: number) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.attach', projectId, windowId });
+    }
+  }
+
+  public chromeDetachWindow(projectId: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.detach', projectId });
+    }
+  }
+
+  public chromeSetAutoSync(projectId: string, enabled: boolean) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.setAutoSync', projectId, enabled });
+    }
+  }
+
+  public chromeOpenOrRestoreWindow(projectId: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.openOrRestore', projectId });
+    }
+  }
+
+  public chromeCloseWindow(projectId: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.closeWindow', projectId });
+    }
+  }
+
+  public chromeOpenTab(projectId: string, url: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.openTab', projectId, url });
+    } else if (/^https?:\/\//i.test(url)) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  public chromeActivateTab(projectId: string, tabId: number, titleHint?: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({
+        type: 'chrome.activateTab',
+        projectId,
+        tabId,
+        titleHint: titleHint || '',
+      });
+    }
+  }
+
+  public chromeCloseTab(projectId: string, tabId: number) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.closeTab', projectId, tabId });
+    }
+  }
+
+  public chromeOpenExtensionFolder() {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.openExtensionFolder' });
+    }
+  }
+
+  public chromeReRegisterHost() {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.reRegisterHost' });
     }
   }
 

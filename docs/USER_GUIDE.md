@@ -25,6 +25,12 @@ Welcome to **CozyDo** (*Cozee*)—your calm, watercolor 3D meadow workspace livi
 - **Drag-and-Drop from File Explorer:** Drag **any local file, folder, or browser URL** onto **any monitor**. CozyDo saves **only a path reference** (`Link` mode)—your source files are never moved, copied, or altered, and one file can belong to multiple projects!
 - Open **Files** in the left sidebar anytime to open linked items in their default Windows apps, reveal them in File Explorer, or unlink references.
 
+### Chrome Window & Live Tabs Integration
+- **One-Time Extension Setup:** Open **Chrome** in CozyDo's left sidebar, click **1. Open Extension Folder** and **2. Copy `chrome://extensions`**, paste `chrome://extensions` into Chrome, enable **Developer mode** (top-right), click **Load unpacked**, and select CozyDo's `chrome-extension` folder.
+- **Attach & Control Windows:** Attach any open Chrome window from CozyDo's **Chrome** tab or directly from the **CozyDo icon in Chrome's toolbar**!
+- **Auto-Sync & Manual Tab Saving:** Toggle *Auto-save opened tabs* so every webpage opened in that window saves to your project automatically, or save individual tabs/links manually via the Chrome popup or **right-clicking any webpage/link → Save Tab / Link to CozyDo**.
+- **Glitch-Free `Ctrl+Shift+T` Reopen:** Close an attached Chrome window anytime—clicking **Reopen** in CozyDo (on the bottom-right **Projects** card or inside the **Chrome** tab) restores your exact window, tabs, pinned state, tab groups, and per-tab back/forward history without duplicating windows.
+
 ### Apps Quick Launcher
 - Click any icon in the **Apps** card to launch it immediately via Windows.
 - **Pinning Your Own Apps:** Click `+` on the **Apps** header to pick any `.exe` or `.lnk` shortcut (or drag an `.exe`/`.lnk` file directly onto the **Apps** card!). CozyDo automatically extracts its real Windows icon. Click `•••` to toggle unpin (`×`) badges.
@@ -39,6 +45,7 @@ Welcome to **CozyDo** (*Cozee*)—your calm, watercolor 3D meadow workspace livi
 
 - **Petting Companions:** Click **Marmalade** (the sleeping tabby cat on the mossy rock) or any animal in the meadow to see a happy reaction!
 - **Inviting More Animals:** Open **Animals** in the left sidebar to assign companions (*Marmalade*, *Sunny Bees & Butterflies*, *Pippin the Clover Bunny*, *Russet the Fox*, or custom `.glb` packs) to different meadow perches.
-- **Windows Theme & Performance (`Settings`):**
+- **Windows Theme, Startup & Performance (`Settings`):**
+  - **Start with Windows:** Toggle **Start with Windows** in **Settings** (or via **System Tray → Start with Windows**) so CozyDo launches automatically when you sign in to Windows 11. Respects Windows Task Manager's Startup Apps control too.
   - **Windows 11 Theme Sync:** Defaults to `Match Windows`—changing Windows between Dark and Light mode or picking a new Windows Accent Color updates CozyDo's frosted cards live!
   - **Graphics Quality:** Choose between `Painterly High` (full Kuwahara brush filter + Bloom), `Cozy Standard` (Bloom + paper grain), or `Laptop Eco` (`0%` idle GPU on-demand rendering). CozyDo also pauses rendering to `0%` GPU automatically whenever a monitor is covered by a maximized window or fullscreen game.

@@ -1,20 +1,25 @@
 import { useMemo, useState } from 'react';
 import {
   Check,
+  Copy,
   ExternalLink,
   FilePlus,
   FileText,
   Folder,
   FolderOpen,
   FolderPlus,
+  Globe,
   Link2,
   MapPin,
   PawPrint,
+  Pin,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Sparkles,
   Trash2,
+  Unlink,
   Wind,
   X,
 } from 'lucide-react';
@@ -23,6 +28,7 @@ import { hostBridge } from '../bridge/hostBridge';
 import { searchCities, type CitySearchResult } from '../services/weatherService';
 import type {
   AnimalPackDescriptor,
+  ChromeBridgeStatusPayload,
   CozyPreferences,
   GraphicsQuality,
   MeadowProject,
@@ -39,7 +45,11 @@ interface WorkspaceModalsProps {
   activeProject: MeadowProject;
   packsCatalog: AnimalPackDescriptor[];
   windowsTheme: WindowsThemePayload;
+  chromeStatus: ChromeBridgeStatusPayload;
   isNativeHost: boolean;
+  startWithWindows: boolean;
+  onToggleStartWithWindows: (enabled: boolean) => void;
+  onShowToast: (msg: string) => void;
   onUpdateProject: (projectId: string, updater: (prev: MeadowProject) => MeadowProject) => void;
   onSelectProject: (projectId: string) => void;
   onCreateProject: (name: string, color: string) => void;
@@ -50,6 +60,17 @@ interface WorkspaceModalsProps {
 }
 
 const PROJECT_COLORS = ['#f4b942', '#4ea8de', '#a56cc1', '#7fb069', '#e07a5f', '#e58ca6'];
+const TAB_GROUP_COLORS: Record<string, string> = {
+  grey: '#9aa0a6',
+  blue: '#8ab4f8',
+  red: '#f28b82',
+  yellow: '#fdd663',
+  green: '#81c995',
+  pink: '#ff8bcb',
+  purple: '#c58af9',
+  cyan: '#78d9ec',
+  orange: '#fcad70',
+};
 
 export function WorkspaceModals({
   activeTab,
@@ -58,7 +79,11 @@ export function WorkspaceModals({
   activeProject,
   packsCatalog,
   windowsTheme,
+  chromeStatus,
   isNativeHost,
+  startWithWindows,
+  onToggleStartWithWindows,
+  onShowToast,
   onUpdateProject,
   onSelectProject,
   onCreateProject,
@@ -70,6 +95,7 @@ export function WorkspaceModals({
   const [newTask, setNewTask] = useState('');
   const [newLinkTitle, setNewLinkTitle] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
+  const [chromeNewTabUrl, setChromeNewTabUrl] = useState('');
   const [manualPath, setManualPath] = useState('');
   const [newProjName, setNewProjName] = useState('');
   const [newProjColor, setNewProjColor] = useState(PROJECT_COLORS[0]);
@@ -84,9 +110,10 @@ export function WorkspaceModals({
     const results: Array<{
       projectId: string;
       projectName: string;
-      kind: 'Note' | 'Task' | 'File' | 'Link';
+      kind: 'Note' | 'Task' | 'File' | 'Link' | 'Chrome Tab';
       label: string;
       target?: string;
+      chromeTabId?: number;
     }> = [];
 
     for (const p of workspace.projects) {
@@ -122,6 +149,18 @@ export function WorkspaceModals({
           });
         }
       }
+      for (const ct of p.chromeSession?.tabs ?? []) {
+        if (ct.title.toLowerCase().includes(q) || ct.url.toLowerCase().includes(q)) {
+          results.push({
+            projectId: p.id,
+            projectName: p.name,
+            kind: 'Chrome Tab',
+            label: `${ct.title} — ${ct.url}`,
+            target: ct.url,
+            chromeTabId: typeof p.chromeSession?.liveWindowId === 'number' ? ct.tabId : undefined,
+          });
+        }
+      }
     }
     return results.slice(0, 30);
   }, [searchQuery, workspace.projects]);
@@ -149,6 +188,7 @@ export function WorkspaceModals({
             {activeTab === 'notes' && <h2>{activeProject.name} — Field Notes</h2>}
             {activeTab === 'tasks' && <h2>{activeProject.name} — Tasks</h2>}
             {activeTab === 'files' && <h2>{activeProject.name} — Files & Web Links</h2>}
+            {activeTab === 'chrome' && <h2>{activeProject.name} — Chrome Window & Live Tabs</h2>}
             {activeTab === 'projects' && <h2>Projects Workspace</h2>}
             {activeTab === 'animals' && <h2>3D Animal Sanctuary & Local Packs</h2>}
             {activeTab === 'search' && <h2>Search Workspace</h2>}
@@ -404,23 +444,393 @@ export function WorkspaceModals({
                       </div>
                       <ExternalLink size={13} />
                     </button>
-                    <button
-                      type="button"
-                      className="frosted-more-btn"
-                      onClick={() =>
-                        onUpdateProject(activeProject.id, (p) => ({
-                          ...p,
-                          links: p.links.filter((x) => x.id !== l.id),
-                        }))
-                      }
-                    >
-                      <X size={15} />
-                    </button>
+                    <div className="row-btns">
+                      {isNativeHost && chromeStatus.connected && (
+                        <button
+                          type="button"
+                          className="frosted-more-btn"
+                          title={`Open in ${activeProject.name}'s attached Chrome window`}
+                          onClick={() => hostBridge.chromeOpenTab(activeProject.id, l.url)}
+                        >
+                          <Globe size={14} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="frosted-more-btn"
+                        onClick={() =>
+                          onUpdateProject(activeProject.id, (p) => ({
+                            ...p,
+                            links: p.links.filter((x) => x.id !== l.id),
+                          }))
+                        }
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
             </div>
           )}
+
+          {/* CHROME WINDOW & LIVE TABS VIEW */}
+          {activeTab === 'chrome' && (() => {
+            const cs = activeProject.chromeSession;
+            const isLiveOpen = typeof cs?.liveWindowId === 'number';
+            const tabs = cs?.tabs ?? [];
+            const groupsByKey = new Map(
+              (cs?.tabGroups ?? []).map((g) => [g.groupKey, g])
+            );
+            const autoSyncEnabled = cs?.autoSyncToLinks ?? true;
+            const savedUrlsSet = new Set(
+              activeProject.links.map((l) => l.url.trim().replace(/\/+$/, '').toLowerCase())
+            );
+
+            return (
+              <div className="modal-stack">
+                {/* 1. Native Messaging Bridge Status / Setup Card */}
+                <div className={`chrome-status-banner ${chromeStatus.connected ? 'is-online' : 'is-offline'}`}>
+                  <div className="chrome-status-top">
+                    <div className="chrome-status-title">
+                      <span className={`chrome-conn-dot ${chromeStatus.connected ? 'online' : 'offline'}`} />
+                      <strong>
+                        {chromeStatus.connected
+                          ? 'Chrome Extension Connected (Live Bidirectional Sync)'
+                          : 'CozyDo Chrome Extension Not Connected Yet'}
+                      </strong>
+                    </div>
+                    <div className="row-btns">
+                      {chromeStatus.connected ? (
+                        <button
+                          type="button"
+                          className="accent-btn secondary"
+                          onClick={() => hostBridge.chromeRefreshWindows()}
+                        >
+                          <RefreshCw size={13} /> Refresh Windows
+                        </button>
+                      ) : (
+                        isNativeHost && (
+                          <>
+                            <button
+                              type="button"
+                              className="accent-btn"
+                              onClick={() => hostBridge.chromeOpenExtensionFolder()}
+                            >
+                              <FolderOpen size={14} /> 1. Open Extension Folder
+                            </button>
+                            <button
+                              type="button"
+                              className="accent-btn secondary"
+                              onClick={() => {
+                                void navigator.clipboard?.writeText('chrome://extensions');
+                                onShowToast('Copied "chrome://extensions" — paste into Chrome address bar');
+                              }}
+                            >
+                              <Copy size={13} /> 2. Copy chrome://extensions
+                            </button>
+                            <button
+                              type="button"
+                              className="frosted-more-btn"
+                              title="Repair Windows Registry Native Messaging entry"
+                              onClick={() => hostBridge.chromeReRegisterHost()}
+                            >
+                              <RefreshCw size={14} />
+                            </button>
+                          </>
+                        )
+                      )}
+                    </div>
+                  </div>
+
+                  {!chromeStatus.connected && (
+                    <p className="modal-hint" style={{ marginTop: 6 }}>
+                      One-time setup: open <code>chrome://extensions</code> in Chrome, enable{' '}
+                      <strong>Developer mode</strong> (top-right), click <strong>Load unpacked</strong>, and
+                      select CozyDo&apos;s <code>chrome-extension</code> folder. Native Messaging (
+                      <code>{chromeStatus.extensionId}</code>) is already registered automatically.
+                    </p>
+                  )}
+                </div>
+
+                {/* 2. Active Project Window Controls */}
+                <div className="chrome-window-controller">
+                  <div className="chrome-controller-info">
+                    <div className="chrome-controller-head">
+                      <Globe size={16} className={isLiveOpen ? 'chrome-ico-live' : ''} />
+                      <strong>
+                        {isLiveOpen
+                          ? `Attached Chrome Window #${cs?.liveWindowId} (${tabs.length} live tab${tabs.length === 1 ? '' : 's'})`
+                          : cs?.isAttached
+                          ? `Closed Project Window (${tabs.length} saved tab${tabs.length === 1 ? '' : 's'})`
+                          : `No Chrome Window Attached to "${activeProject.name}"`}
+                      </strong>
+                      {!isLiveOpen && cs?.isAttached && (
+                        <span className="pack-tag">
+                          {cs.lastSessionId ? 'Exact Ctrl+Shift+T Ready' : 'Tab Snapshot Ready'}
+                        </span>
+                      )}
+                    </div>
+                    <small className="modal-hint">
+                      {isLiveOpen
+                        ? 'Opening or closing tabs in Chrome updates this project live. Closing the window saves its exact Ctrl+Shift+T session.'
+                        : cs?.isAttached
+                        ? 'Reopen restores tabs, pinned state, tab groups, window position, and per-tab history without duplicating.'
+                        : 'Attach an existing Chrome window below, or open a dedicated Chrome window for this project.'}
+                    </small>
+                  </div>
+
+                  <div className="chrome-controller-btns">
+                    {isLiveOpen ? (
+                      <>
+                        <button
+                          type="button"
+                          className="accent-btn"
+                          onClick={() => hostBridge.chromeOpenOrRestoreWindow(activeProject.id)}
+                        >
+                          <ExternalLink size={14} /> Focus Window
+                        </button>
+                        <button
+                          type="button"
+                          className="accent-btn secondary"
+                          onClick={() => hostBridge.chromeCloseWindow(activeProject.id)}
+                        >
+                          <X size={14} /> Close Window
+                        </button>
+                        <button
+                          type="button"
+                          className="frosted-more-btn"
+                          title="Detach window without closing Chrome"
+                          onClick={() => hostBridge.chromeDetachWindow(activeProject.id)}
+                        >
+                          <Unlink size={15} />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="accent-btn"
+                          disabled={!isNativeHost}
+                          onClick={() => hostBridge.chromeOpenOrRestoreWindow(activeProject.id)}
+                        >
+                          <RotateCcw size={14} />
+                          {cs?.isAttached
+                            ? 'Reopen Window (Ctrl+Shift+T)'
+                            : `Open "${activeProject.name}" Window`}
+                        </button>
+                        {cs?.isAttached && (
+                          <button
+                            type="button"
+                            className="frosted-more-btn"
+                            title="Forget saved window snapshot"
+                            onClick={() => hostBridge.chromeDetachWindow(activeProject.id)}
+                          >
+                            <Unlink size={15} />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3. Auto-Sync Opened Tabs Toggle + Open Tab Form */}
+                <div className="files-action-bar">
+                  <label className="chrome-autosync-toggle">
+                    <input
+                      type="checkbox"
+                      checked={autoSyncEnabled}
+                      onChange={(e) =>
+                        hostBridge.chromeSetAutoSync(activeProject.id, e.target.checked)
+                      }
+                    />
+                    <span>
+                      Auto-save opened tabs into <strong>{activeProject.name}</strong>&apos;s Saved Web Links
+                    </span>
+                  </label>
+                </div>
+
+                <form
+                  className="modal-input-row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    hostBridge.chromeOpenTab(activeProject.id, chromeNewTabUrl);
+                    setChromeNewTabUrl('');
+                  }}
+                >
+                  <input
+                    type="text"
+                    placeholder={`Open URL inside ${activeProject.name}'s Chrome window (or leave blank for New Tab)...`}
+                    value={chromeNewTabUrl}
+                    onChange={(e) => setChromeNewTabUrl(e.target.value)}
+                  />
+                  <button type="submit" className="accent-btn">
+                    <Plus size={15} /> Open Tab
+                  </button>
+                </form>
+
+                {/* 4. Live / Saved Window Tabs List */}
+                <h3 className="subhead">
+                  {isLiveOpen ? 'Live Tabs in Attached Window' : 'Saved Window Tabs'} ({tabs.length})
+                </h3>
+                {tabs.length === 0 ? (
+                  <p className="modal-hint">
+                    No window tabs captured yet. Attach an open Chrome window below or click{' '}
+                    <strong>Open &ldquo;{activeProject.name}&rdquo; Window</strong> above.
+                  </p>
+                ) : (
+                  <ul className="modal-list">
+                    {tabs.map((tab, idx) => {
+                      const grp = tab.groupKey ? groupsByKey.get(tab.groupKey) : undefined;
+                      const normalized = tab.url.trim().replace(/\/+$/, '').toLowerCase();
+                      const isHttp = /^https?:\/\//i.test(tab.url);
+                      const alreadySaved = isHttp && savedUrlsSet.has(normalized);
+
+                      return (
+                        <li key={`${tab.tabId}-${idx}`} className="modal-list-row">
+                          <button
+                            type="button"
+                            className="file-link-main"
+                            onClick={() => {
+                              if (isLiveOpen && tab.tabId > 0) {
+                                hostBridge.chromeActivateTab(activeProject.id, tab.tabId, tab.title);
+                              } else {
+                                hostBridge.chromeOpenOrRestoreWindow(activeProject.id);
+                              }
+                            }}
+                            title={
+                              isLiveOpen
+                                ? 'Switch to this tab in Chrome'
+                                : 'Reopen project Chrome window'
+                            }
+                          >
+                            {tab.favIconUrl ? (
+                              <img src={tab.favIconUrl} alt="" className="chrome-tab-favicon" />
+                            ) : (
+                              <Globe size={15} />
+                            )}
+                            <div className="file-link-texts">
+                              <div className="chrome-tab-title-line">
+                                {tab.pinned && (
+                                  <span className="chrome-pin-chip" title="Pinned tab">
+                                    <Pin size={10} />
+                                  </span>
+                                )}
+                                {grp && (
+                                  <span
+                                    className="chrome-group-pill"
+                                    style={{
+                                      backgroundColor: TAB_GROUP_COLORS[grp.color] || '#9aa0a6',
+                                    }}
+                                  >
+                                    {grp.title || grp.color}
+                                  </span>
+                                )}
+                                <strong>{tab.title || tab.url || 'New Tab'}</strong>
+                                {isLiveOpen && tab.active && (
+                                  <span className="chrome-active-pill">Active</span>
+                                )}
+                              </div>
+                              <small>{tab.url}</small>
+                            </div>
+                          </button>
+
+                          <div className="row-btns">
+                            {isHttp && !alreadySaved && (
+                              <button
+                                type="button"
+                                className="frosted-more-btn"
+                                title="Save to permanent Project Web Links"
+                                onClick={() =>
+                                  onUpdateProject(activeProject.id, (p) => ({
+                                    ...p,
+                                    links: [
+                                      ...p.links,
+                                      {
+                                        id: `lnk-${Date.now().toString(36)}`,
+                                        title: tab.title || tab.url,
+                                        url: tab.url,
+                                      },
+                                    ],
+                                  }))
+                                }
+                              >
+                                <Plus size={14} />
+                              </button>
+                            )}
+                            {isLiveOpen && tab.tabId > 0 && (
+                              <button
+                                type="button"
+                                className="frosted-more-btn"
+                                title="Close tab in Chrome"
+                                onClick={() =>
+                                  hostBridge.chromeCloseTab(activeProject.id, tab.tabId)
+                                }
+                              >
+                                <X size={15} />
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {/* 5. Attach Any Currently Open Chrome Window */}
+                {chromeStatus.connected && (
+                  <>
+                    <h3 className="subhead">
+                      Open Chrome Windows ({chromeStatus.openWindows.length})
+                    </h3>
+                    {chromeStatus.openWindows.length === 0 ? (
+                      <p className="modal-hint">No open normal Chrome windows detected.</p>
+                    ) : (
+                      <ul className="modal-list">
+                        {chromeStatus.openWindows.map((w) => {
+                          const attachedProj = w.attachedProjectId
+                            ? workspace.projects.find((p) => p.id === w.attachedProjectId)
+                            : undefined;
+                          const isThisProj = w.attachedProjectId === activeProject.id;
+
+                          return (
+                            <li key={w.windowId} className="modal-list-row">
+                              <div className="file-link-main" style={{ cursor: 'default' }}>
+                                <Globe size={15} />
+                                <div className="file-link-texts">
+                                  <strong>{w.title}</strong>
+                                  <small>
+                                    Window #{w.windowId} · {w.tabCount} tab
+                                    {w.tabCount === 1 ? '' : 's'}
+                                    {attachedProj ? ` · Attached to ${attachedProj.name}` : ''}
+                                  </small>
+                                </div>
+                              </div>
+                              <div className="row-btns">
+                                {isThisProj ? (
+                                  <span className="pack-tag">Attached ✓</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="accent-btn secondary"
+                                    onClick={() =>
+                                      hostBridge.chromeAttachWindow(activeProject.id, w.windowId)
+                                    }
+                                  >
+                                    Attach to {activeProject.name}
+                                  </button>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })()}
 
           {/* PROJECTS VIEW */}
           {activeTab === 'projects' && (
@@ -613,7 +1023,11 @@ export function WorkspaceModals({
                       className="file-link-main"
                       onClick={() => {
                         onSelectProject(hit.projectId);
-                        if (hit.target) {
+                        if (hit.chromeTabId && hit.chromeTabId > 0) {
+                          hostBridge.chromeActivateTab(hit.projectId, hit.chromeTabId, hit.label);
+                        } else if (hit.kind === 'Chrome Tab') {
+                          hostBridge.chromeOpenOrRestoreWindow(hit.projectId);
+                        } else if (hit.target) {
                           hostBridge.openTarget(hit.target);
                         } else {
                           onClose();
@@ -777,6 +1191,26 @@ export function WorkspaceModals({
                     ))}
                   </ul>
                 )}
+              </div>
+
+              <div className="setting-group">
+                <label>Windows Startup</label>
+                <div className="weather-status-bar">
+                  <div>
+                    <strong>Start with Windows</strong>
+                    <div className="setting-sub" style={{ marginTop: 2 }}>
+                      Automatically launch CozyDo on your desktop when you sign in to Windows 11.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`accent-btn ${startWithWindows ? '' : 'secondary'}`}
+                    disabled={!isNativeHost}
+                    onClick={() => onToggleStartWithWindows(!startWithWindows)}
+                  >
+                    {startWithWindows ? 'Enabled ✓' : 'Disabled'}
+                  </button>
+                </div>
               </div>
 
               <div className="setting-group two-col">

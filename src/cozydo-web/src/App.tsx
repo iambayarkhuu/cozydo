@@ -12,6 +12,7 @@ import {
 } from './ui/DashboardWidgets';
 import { WorkspaceModals } from './ui/WorkspaceModals';
 import {
+  DEFAULT_CHROME_STATUS,
   DEFAULT_PACKS,
   DEFAULT_THEME,
   DEFAULT_WORKSPACE,
@@ -21,6 +22,7 @@ import { fetchCozyWeather, type WeatherSnapshot } from './services/weatherServic
 import type {
   AnimalPackDescriptor,
   CameraPose,
+  ChromeBridgeStatusPayload,
   CozyPreferences,
   MeadowProject,
   MonitorInfoPayload,
@@ -43,6 +45,8 @@ export function App() {
   const [activeTab, setActiveTab] = useState<SidebarTab>('home');
   const [widgetsHidden, setWidgetsHidden] = useState(false);
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
+  const [startWithWindows, setStartWithWindows] = useState(false);
+  const [chromeStatus, setChromeStatus] = useState<ChromeBridgeStatusPayload>(DEFAULT_CHROME_STATUS);
   const [isOccluded, setIsOccluded] = useState(false);
   const [remoteCameraPose, setRemoteCameraPose] = useState<CameraPose | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
@@ -62,6 +66,10 @@ export function App() {
         setWindowsTheme(msg.theme);
       } else if (msg.type === 'packs.catalog') {
         setPacksCatalog(msg.packs);
+      } else if (msg.type === 'startup.sync') {
+        setStartWithWindows(msg.enabled);
+      } else if (msg.type === 'chrome.status') {
+        setChromeStatus(msg.status);
       } else if (msg.type === 'camera.sync') {
         setRemoteCameraPose(msg.pose);
       } else if (msg.type === 'meadow.settings') {
@@ -109,6 +117,12 @@ export function App() {
     const id = window.setInterval(() => void refreshWeather(false), 30 * 60 * 1000);
     return () => window.clearInterval(id);
   }, [refreshWeather]);
+
+  useEffect(() => {
+    if (activeTab === 'chrome') {
+      hostBridge.chromeRefreshWindows();
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     if (!toast) return;
@@ -252,6 +266,7 @@ export function App() {
             widgetsHidden={widgetsHidden}
             onToggleWidgetsHidden={() => setWidgetsHidden((v) => !v)}
             isNativeHost={monitorInfo.isNativeHost}
+            chromeConnected={chromeStatus.connected}
             onPeekDesktop={() => hostBridge.peekNativeDesktop()}
           />
 
@@ -328,6 +343,7 @@ export function App() {
                 <ProjectsWidget
                   projects={workspace.projects}
                   activeProjectId={activeProject.id}
+                  isNativeHost={monitorInfo.isNativeHost}
                   onSelectProject={handleSelectProject}
                   onManageProjects={setActiveTab}
                 />
@@ -343,7 +359,11 @@ export function App() {
               activeProject={activeProject}
               packsCatalog={packsCatalog}
               windowsTheme={windowsTheme}
+              chromeStatus={chromeStatus}
               isNativeHost={monitorInfo.isNativeHost}
+              startWithWindows={startWithWindows}
+              onToggleStartWithWindows={(enabled) => hostBridge.setStartWithWindows(enabled)}
+              onShowToast={(msg) => setToast(msg)}
               onUpdateProject={handleUpdateProject}
               onSelectProject={handleSelectProject}
               onCreateProject={(name, color) => {

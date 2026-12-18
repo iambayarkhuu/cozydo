@@ -9,11 +9,13 @@ import {
   CloudSnow,
   CloudSun,
   Folder,
+  Globe,
   LayoutGrid,
   MapPin,
   MoreHorizontal,
   NotebookPen,
   Plus,
+  RotateCcw,
   Sun,
   X,
   Zap,
@@ -464,14 +466,22 @@ export function CalendarWidget() {
 export function ProjectsWidget({
   projects,
   activeProjectId,
+  isNativeHost,
   onSelectProject,
   onManageProjects,
 }: {
   projects: MeadowProject[];
   activeProjectId: string;
+  isNativeHost: boolean;
   onSelectProject: (id: string) => void;
   onManageProjects: (tab: SidebarTab) => void;
 }) {
+  const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0];
+  const cs = activeProject?.chromeSession;
+  const isLiveOpen = typeof cs?.liveWindowId === 'number';
+  const savedTabCount = cs?.tabs?.length ?? 0;
+  const linkCount = activeProject?.links?.length ?? 0;
+
   return (
     <section className="frosted-chrome projects-widget">
       <div className="frosted-card-header">
@@ -492,6 +502,7 @@ export function ProjectsWidget({
       <ul className="projects-mini-list">
         {projects.map((p) => {
           const isActive = p.id === activeProjectId;
+          const projLiveChrome = typeof p.chromeSession?.liveWindowId === 'number';
           return (
             <li key={p.id}>
               <button
@@ -503,6 +514,9 @@ export function ProjectsWidget({
                   <Folder size={15} style={{ color: p.color }} fill={p.color} />
                   <span className="proj-name">{p.name}</span>
                   {isActive && <span className="proj-active-dot" />}
+                  {projLiveChrome && (
+                    <span className="proj-chrome-live-dot" title="Chrome window open" />
+                  )}
                 </span>
                 <ChevronRight size={14} className="proj-arrow" />
               </button>
@@ -510,6 +524,67 @@ export function ProjectsWidget({
           );
         })}
       </ul>
+
+      {isNativeHost && activeProject && (
+        <div className="project-chrome-quickbar">
+          <button
+            type="button"
+            className="chrome-quick-status"
+            onClick={() => onManageProjects('chrome')}
+            title={`Manage Chrome window & tabs for ${activeProject.name}`}
+          >
+            <Globe size={13} className={isLiveOpen ? 'chrome-ico-live' : ''} />
+            <span>
+              {isLiveOpen
+                ? `Chrome (${savedTabCount} live)`
+                : cs?.isAttached && savedTabCount > 0
+                ? `Chrome (${savedTabCount} closed)`
+                : 'Chrome Window'}
+            </span>
+          </button>
+
+          <div className="chrome-quick-actions">
+            {isLiveOpen ? (
+              <>
+                <button
+                  type="button"
+                  className="chrome-mini-pill"
+                  onClick={() => hostBridge.chromeOpenOrRestoreWindow(activeProject.id)}
+                  title="Bring attached Chrome window to front"
+                >
+                  Focus
+                </button>
+                <button
+                  type="button"
+                  className="chrome-mini-pill subtle"
+                  onClick={() => hostBridge.chromeCloseWindow(activeProject.id)}
+                  title="Close window (can reopen via Ctrl+Shift+T)"
+                >
+                  Close
+                </button>
+              </>
+            ) : cs?.isAttached || savedTabCount > 0 || linkCount > 0 ? (
+              <button
+                type="button"
+                className="chrome-mini-pill"
+                onClick={() => hostBridge.chromeOpenOrRestoreWindow(activeProject.id)}
+                title="Reopen project Chrome window (Ctrl+Shift+T restore)"
+              >
+                <RotateCcw size={11} />
+                {cs?.isAttached ? 'Reopen' : 'Open'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="chrome-mini-pill subtle"
+                onClick={() => onManageProjects('chrome')}
+              >
+                Attach
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

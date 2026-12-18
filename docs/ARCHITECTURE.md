@@ -78,18 +78,40 @@ Weather responses from Open-Meteo are cached in `localStorage` for 30 minutes wi
 | `monitor.info` | `{ monitorId, label, isPrimary, isNativeHost, viewport }` |
 | `theme.sync` | `{ theme: { isDark, accentHex, accentLightHex, accentDarkHex, onAccentHex, osTimeZoneIana } }` |
 | `packs.catalog` | `{ packs: AnimalPackDescriptor[] }` (built-in + custom `.glb` packs) |
-| `workspace.sync` | `{ state: WorkspaceState }` (`v2` projects, notes, tasks, fileRefs, pinnedApps, equippedAnimals, preferences) |
+| `startup.sync` | `{ enabled: boolean }` (reflects `HKCU\...\Run` and `StartupApproved\Run`) |
+| `chrome.status` | `{ status: { connected, extensionId, extensionDirectory, nativeHostRegistered, openWindows } }` |
+| `workspace.sync` | `{ state: WorkspaceState }` (`v2` projects, notes, tasks, fileRefs, chromeSession, pinnedApps, equippedAnimals, preferences) |
 | `monitor.occlusion` | `{ occluded: boolean }` |
 | `toast` | `{ message: string }` |
 
 ### Web → Host Messages (`window.chrome.webview.postMessage[WithAdditionalObjects]`)
 | `type` | Behavior in `CozyDo.Host` |
 | :--- | :--- |
-| `client.ready` | Triggers initial state dump (`monitor.info`, `theme.sync`, `packs.catalog`, `workspace.sync`, `monitor.occlusion`). |
+| `client.ready` | Triggers initial state dump (`monitor.info`, `theme.sync`, `packs.catalog`, `startup.sync`, `workspace.sync`, `monitor.occlusion`). |
 | `workspace.save` | Persists `WorkspaceState` atomically (`.tmp` swap) and broadcasts `workspace.sync` to all monitors. |
 | `ref.dropHandles` / `ref.dropFiles` | Extracts `CoreWebView2FileSystemHandle.Path` / `CoreWebView2File.Path` and stores non-destructive path references. |
 | `ref.pickFile` / `ref.pickFolder` | Opens native `OpenFileDialog` / `FolderBrowserDialog` to link paths non-destructively. |
 | `app.pick` / `app.drop` | Extracts native 40×40 PNG icon via `Icon.ExtractAssociatedIcon` and pins `.exe`/`.lnk` to `PinnedApps`. |
 | `packs.refresh` / `packs.openFolder` | Rescans `%LocalAppData%\CozyDo\Packs` or opens it in File Explorer. |
+| `startup.set` | Enables/disables per-user Windows login startup (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run\CozyDo` with `--startup`). |
 | `shell.open` / `shell.reveal` | Opens file/folder/URL with default Windows app (`UseShellExecute = true`) or `explorer.exe /select`. |
 | `desktop.peek` | Toggles **Peek Native Windows Desktop** (`Win+\`). |
+| `chrome.attach` / `chrome.detach` | Attaches or detaches a live Chrome `windowId` to a CozyDo project via Named Pipe (`CozyDo.ChromeBridge.v1`). |
+| `chrome.openOrRestore` / `chrome.closeWindow` | Focuses an open project Chrome window, restores a closed one (`chrome.sessions.restore` + Tab Groups/Pinned backup + cold-start `--new-window` launch), or closes it. |
+| `chrome.openTab` / `chrome.activateTab` / `chrome.closeTab` | Creates, focuses (with Win32 `AllowSetForegroundWindow` / `SetForegroundWindow`), or closes individual tabs inside an attached Chrome window. |
+| `chrome.setAutoSync` | Toggles automatic saving of newly opened `http(s)` tabs in an attached window to `Project.Links`. |
+
+---
+
+## 6. Chrome Extension & Native Messaging Bridge (`src/CozyDo.Host/Chrome` + `chrome-extension/`)
+
+Because Chrome 136+ blocks `--remote-debugging-port` on the user's default profile to protect App-Bound Encryption cookies, CozyDo controls real everyday Chrome windows via an official **Manifest V3 Extension + Native Messaging + Named Pipe** pipeline:
+
+1. **Deterministic Extension ID (`kenmapfilccgnlbfkldfbnhmbmgifeal`):** `chrome-extension/manifest.json` embeds a fixed 2048-bit RSA public `"key"` so *Load unpacked* produces the exact same Extension ID across every folder path and machine, matching `NativeMessagingRegistrar.cs` (`HKCU\Software\Google\Chrome\NativeMessagingHosts\com.cozydo.chromebridge`).
+2. **Single-Binary Silent `WinExe` Stdio Relay (`ChromeStdioBridge.cs`):** When Chrome launches `CozyDo.exe` with `chrome-extension://<id>/`, `Program.Main` enters `ChromeStdioBridge.Run()` before touching WinForms or the desktop mutex, binding raw Win32 `STD_INPUT_HANDLE` / `STD_OUTPUT_HANDLE` pipes (4-byte little-endian length-prefixed UTF-8 JSON) and relaying newline-delimited JSON over `NamedPipeClientStream("CozyDo.ChromeBridge.v1")` with automatic host reconnect.
+3. **Five Real-World Session & Window Safeguards:**
+   - **Closed Session & 1-Tab `Ctrl+W` Rescue:** Preserves pre-close tabs when `removeInfo.isWindowClosing` or the last tab closes; matches `chrome.sessions.getRecentlyClosed()` across both `entry.window` and 1-tab `entry.tab`; if restoring a 1-tab `session.tab` injects into another open Chrome window, detaches `restored.tab.id` into its own standalone window via `chrome.windows.create({ tabId })` while preserving back/forward tab history.
+   - **Tab Groups & Pinned Backup:** Snapshots `chrome.tabGroups` (titles, colors, collapsed state) and `tab.pinned`, automatically re-applying any group metadata dropped by `chrome.sessions.restore()` or during fallback `chrome.windows.create()` (>25 closed sessions).
+   - **Cold-Start Deduplication:** When `chrome.exe` is completely closed, `ChromeBridgeServer` launches `chrome.exe --new-window <urls>` directly and queues `cmd.adoptColdStart` so the extension attaches to that startup window and closes any extra blank `chrome://newtab` startup window.
+   - **Windows 11 Foreground Focus Grant:** `DesktopCoordinator` calls `AllowSetForegroundWindow(ASFW_ANY)`, drops `IsDesktopRaised` if active, and invokes `Win32Interop.TryFocusChromeWindow(titleHint)` so Chrome comes cleanly to the front without flashing orange on the taskbar.
+   - **MV3 Keep-Alive:** The open `chrome.runtime.connectNative()` port keeps the Manifest V3 service worker alive while connected and auto-reconnects on `onDisconnect`.

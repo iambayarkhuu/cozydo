@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using CozyDo.Host.Chrome;
 using CozyDo.Host.Data;
 using CozyDo.Host.Native;
 using Microsoft.Web.WebView2.Core;
@@ -226,9 +227,19 @@ internal sealed class DesktopSurfaceForm : Form
                     SendMonitorInfo();
                     SendRawJsonMessage(_coordinator.GetThemeSyncJson());
                     SendRawJsonMessage(_coordinator.GetPacksCatalogJson());
+                    SendRawJsonMessage(_coordinator.GetStartupSyncJson());
+                    SendRawJsonMessage(_coordinator.GetChromeStatusSyncJson());
                     BroadcastWorkspaceJson(_coordinator.Store.GetSnapshotJson());
                     _coordinator.SendCurrentSharedStateTo(this);
                     PostJsonMessage(new { type = "monitor.occlusion", occluded = _isOccluded });
+                    break;
+
+                case "startup.set":
+                    if (root.TryGetProperty("enabled", out var enabledEl) &&
+                        enabledEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    {
+                        _coordinator.SetStartWithWindows(enabledEl.GetBoolean(), this);
+                    }
                     break;
 
                 case "app.pick":
@@ -351,6 +362,90 @@ internal sealed class DesktopSurfaceForm : Form
 
                 case "desktop.peek":
                     _coordinator.TogglePeekNativeDesktop();
+                    break;
+
+                case "chrome.refreshWindows":
+                    _coordinator.ChromeBridge.RequestOpenWindows();
+                    break;
+
+                case "chrome.attach":
+                    if (root.TryGetProperty("projectId", out var attPid) &&
+                        root.TryGetProperty("windowId", out var attWid) &&
+                        attWid.ValueKind == JsonValueKind.Number)
+                    {
+                        _coordinator.ChromeBridge.AttachWindow(attPid.GetString() ?? string.Empty, attWid.GetInt32());
+                    }
+                    break;
+
+                case "chrome.detach":
+                    if (root.TryGetProperty("projectId", out var detPid))
+                    {
+                        _coordinator.ChromeBridge.DetachWindow(detPid.GetString() ?? string.Empty);
+                    }
+                    break;
+
+                case "chrome.setAutoSync":
+                    if (root.TryGetProperty("projectId", out var syncPid) &&
+                        root.TryGetProperty("enabled", out var syncEn) &&
+                        syncEn.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    {
+                        _coordinator.ChromeBridge.SetAutoSyncToLinks(syncPid.GetString() ?? string.Empty, syncEn.GetBoolean());
+                    }
+                    break;
+
+                case "chrome.openOrRestore":
+                    if (root.TryGetProperty("projectId", out var openPid))
+                    {
+                        _coordinator.ChromeBridge.OpenOrRestoreWindow(openPid.GetString() ?? string.Empty);
+                    }
+                    break;
+
+                case "chrome.closeWindow":
+                    if (root.TryGetProperty("projectId", out var closePid))
+                    {
+                        _coordinator.ChromeBridge.CloseWindow(closePid.GetString() ?? string.Empty);
+                    }
+                    break;
+
+                case "chrome.openTab":
+                    if (root.TryGetProperty("projectId", out var tabPid) &&
+                        root.TryGetProperty("url", out var tabUrl))
+                    {
+                        _coordinator.ChromeBridge.OpenTab(
+                            tabPid.GetString() ?? string.Empty,
+                            tabUrl.GetString() ?? string.Empty);
+                    }
+                    break;
+
+                case "chrome.activateTab":
+                    if (root.TryGetProperty("projectId", out var actPid) &&
+                        root.TryGetProperty("tabId", out var actTid) &&
+                        actTid.ValueKind == JsonValueKind.Number)
+                    {
+                        string? hint = root.TryGetProperty("titleHint", out var th) ? th.GetString() : null;
+                        _coordinator.ChromeBridge.ActivateTab(
+                            actPid.GetString() ?? string.Empty,
+                            actTid.GetInt32(),
+                            hint);
+                    }
+                    break;
+
+                case "chrome.closeTab":
+                    if (root.TryGetProperty("projectId", out var clsPid) &&
+                        root.TryGetProperty("tabId", out var clsTid) &&
+                        clsTid.ValueKind == JsonValueKind.Number)
+                    {
+                        _coordinator.ChromeBridge.CloseTab(clsPid.GetString() ?? string.Empty, clsTid.GetInt32());
+                    }
+                    break;
+
+                case "chrome.openExtensionFolder":
+                    WorkspaceStore.OpenWithWindowsDefault(NativeMessagingRegistrar.ResolveExtensionDirectory());
+                    break;
+
+                case "chrome.reRegisterHost":
+                    _coordinator.ChromeBridge.ReRegisterNativeHost();
+                    SendToast("Re-registered Chrome Native Messaging bridge in Windows Registry");
                     break;
             }
         }

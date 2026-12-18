@@ -1195,3 +1195,226 @@ body,
   font-size: 12.5px;
   font-weight: 600;
 }
+
+/* Chrome Window & Live Tabs Bridge UI */
+.sidebar-live-dot,
+.proj-chrome-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4caf6a;
+  box-shadow: 0 0 8px rgba(76, 175, 106, 0.75);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.proj-chrome-live-dot {
+  margin-left: 2px;
+}
+
+.project-chrome-quickbar {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--chrome-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chrome-quick-status {
+  border: none;
+  background: transparent;
+  color: var(--chrome-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 5px;
+  border-radius: 7px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.chrome-quick-status:hover {
+  background: var(--chrome-hover);
+  color: var(--chrome-text);
+}
+
+.chrome-quick-status span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chrome-ico-live {
+  color: #4caf6a;
+}
+
+.chrome-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.chrome-mini-pill {
+  border: none;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--win-accent);
+  color: var(--win-on-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.chrome-mini-pill.subtle {
+  background: var(--chrome-hover);
+  color: var(--chrome-text);
+  border: 1px solid var(--chrome-border);
+}
+
+.chrome-status-banner {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--chrome-border);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.chrome-status-banner.is-online {
+  border-color: rgba(76, 175, 106, 0.35);
+  background: rgba(76, 175, 106, 0.1);
+}
+
+.chrome-status-banner.is-offline {
+  border-color: rgba(229, 159, 40, 0.35);
+  background: rgba(229, 159, 40, 0.09);
+}
+
+.chrome-status-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.chrome-status-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.chrome-conn-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.chrome-conn-dot.online {
+  background: #4caf6a;
+  box-shadow: 0 0 8px rgba(76, 175, 106, 0.8);
+}
+
+.chrome-conn-dot.offline {
+  background: #f4b942;
+}
+
+.chrome-window-controller {
+  padding: 14px 16px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--chrome-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.chrome-controller-info {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.chrome-controller-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.chrome-controller-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chrome-autosync-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.chrome-tab-favicon {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.chrome-tab-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chrome-tab-title-line strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chrome-pin-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: var(--chrome-hover);
+  color: var(--win-accent-light);
+  flex-shrink: 0;
+}
+
+.chrome-group-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #16181c;
+  padding: 1px 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.chrome-active-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(76, 175, 106, 0.22);
+  color: #8ce5a6;
+  flex-shrink: 0;
+}

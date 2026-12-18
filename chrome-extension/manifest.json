@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "CozyDo — 3D Meadow Chrome Bridge",
+  "version": "0.1.0",
+  "description": "Attaches Chrome windows to CozyDo 3D Meadow projects with live tab sync, manual tab saving, and glitch-free Ctrl+Shift+T window restore.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAogEzXvnHCVYKho2/cwAPIn5FgOjCNcBcV4zU/brG0SFEeJ/88ACYw6GEEUH1rK9eACYA+a5SdePs0/Gja456t1m+Xi2AkawVAd6Mirs7lPEGgvfFwIGlluwY/cRaAZXN7ixi0XOQmbAts5CO20QIbtK2+PcXetnlcvN/cRAk6uAcCPeDYhF6bg6GyjzZDG63FS8byx6SXyAP7WuxUuFk1cSmXNH9cRTKIP9nCJmRGZq35ip4dEsuVmj1TokcVtxN+WqhBt3lF76bdT7LQyNMUi/ZsqFsTnAKrPPmpQNVLg3ELICZuqit0QY5VoHcAzAfzKOCAMbf+UGoHYpap/y3wQIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "tabs",
+    "tabGroups",
+    "sessions",
+    "storage",
+    "contextMenus"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "CozyDo Chrome Window Bridge",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

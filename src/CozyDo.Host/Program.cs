@@ -1,3 +1,4 @@
+using CozyDo.Host.Chrome;
 using CozyDo.Host.Desktop;
 
 namespace CozyDo.Host;
@@ -7,7 +8,16 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Chrome Native Messaging invokes CozyDo.exe with "chrome-extension://<id>/" (or "--chrome-bridge")
+        // over redirected stdin/stdout pipes. Run the lightweight Named Pipe relay and exit immediately.
+        if (ChromeStdioBridge.IsNativeMessagingInvocation(args))
+        {
+            Environment.ExitCode = ChromeStdioBridge.Run(args);
+            return;
+        }
+
         bool smokeTest = args.Any(a => string.Equals(a, "--smoke-test", StringComparison.OrdinalIgnoreCase));
+        bool launchedAtStartup = args.Any(a => string.Equals(a, "--startup", StringComparison.OrdinalIgnoreCase));
 
         using var singleInstanceMutex = new Mutex(
             initiallyOwned: true,
@@ -36,7 +46,7 @@ internal static class Program
         }
 
         ApplicationConfiguration.Initialize();
-        using var coordinator = new DesktopCoordinator(devServerUrl, smokeTest);
+        using var coordinator = new DesktopCoordinator(devServerUrl, smokeTest, launchedAtStartup);
         Application.Run(coordinator);
     }
 }

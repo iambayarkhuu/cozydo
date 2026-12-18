@@ -5,6 +5,7 @@ import {
   FileText,
   FolderClosed,
   FolderKanban,
+  Globe,
   Home,
   PawPrint,
   Search,
@@ -19,6 +20,7 @@ interface CozySidebarProps {
   widgetsHidden: boolean;
   onToggleWidgetsHidden: () => void;
   isNativeHost: boolean;
+  chromeConnected: boolean;
   onPeekDesktop: () => void;
 }
 
@@ -29,13 +31,15 @@ export function CozySidebar({
   widgetsHidden,
   onToggleWidgetsHidden,
   isNativeHost,
+  chromeConnected,
   onPeekDesktop,
 }: CozySidebarProps) {
-  const mainItems: Array<{ id: SidebarTab; label: string; icon: React.ReactNode }> = [
+  const mainItems: Array<{ id: SidebarTab; label: string; icon: React.ReactNode; liveDot?: boolean }> = [
     { id: 'home', label: 'Home', icon: <Home size={16} /> },
     { id: 'notes', label: 'Notes', icon: <FileText size={16} /> },
     { id: 'tasks', label: 'Tasks', icon: <CheckCircle2 size={16} /> },
     { id: 'files', label: 'Files', icon: <FolderClosed size={16} /> },
+    { id: 'chrome', label: 'Chrome', icon: <Globe size={16} />, liveDot: chromeConnected },
     { id: 'projects', label: 'Projects', icon: <FolderKanban size={16} /> },
     { id: 'animals', label: 'Animals', icon: <PawPrint size={16} /> },
   ];
@@ -75,6 +79,7 @@ export function CozySidebar({
           >
             <span className="nav-icon">{item.icon}</span>
             <span>{item.label}</span>
+            {item.liveDot && <span className="sidebar-live-dot" title="Chrome extension connected" />}
           </button>
         ))}
       </div>

@@ -10,6 +10,7 @@ CozyDo transforms **only your Windows 11 desktop background surface** (revealed 
 - **Primary Display Control + Continuous Panoramic Secondary Displays:** Your Windows Primary Display hosts the spatial dashboard widgets (`Quick Notes`, `Today's Tasks`, `Apps` launcher, `Calendar`, `Weather`, `Projects`, and left navigation rail), while secondary monitors render a seamless, uninterrupted panoramic extension of the same 3D meadow (`camera.setViewOffset`).
 - **Live Windows 11 Theme & Accent Sync:** Automatically adapts frosted Acrylic/Mica glass to Windows Dark/Light mode and tints active controls, checkboxes, and today's calendar date with your live Windows DWM Accent Color.
 - **Modular 3D Animals & Local `.glb` Packs:** Includes built-in 3D watercolor companions (*Marmalade the Sleeping Tabby*, *Sunny Bees & Butterflies*, *Pippin the Clover Bunny*, *Russet the Meadow Fox*) plus zero-rebuild loading of custom `.glb` animal packs from `%LocalAppData%\CozyDo\Packs`.
+- **Chrome Window & Live Tabs Bridge (`Ctrl+Shift+T` Session Restore):** Bundled Manifest V3 Chrome Extension (`chrome-extension/`) + Native Messaging Named Pipe bridge attaches real Chrome windows to CozyDo projects—streaming live tabs, auto-saving opened webpages, saving tabs/links manually via Chrome's popup or right-click menu, opening/activating/closing tabs, and reopening closed project windows cleanly (`chrome.sessions.restore` + Tab Groups/Pinned backup + cold-start deduplication).
 - **Zero Idle GPU Drain When Covered:** Automatically detects maximized apps or fullscreen games per monitor and pauses occluded 3D canvases (`frameloop="never"`, `0%` GPU).
 
 ---
@@ -27,6 +28,16 @@ Or launch the compiled standalone executable directly:
 ```powershell
 .\src\CozyDo.Host\bin\Release\net11.0-windows\CozyDo.exe
 ```
+
+### Building the Windows Installer (`CozyDoSetup.exe`)
+
+Creates a standalone, self-contained Windows 10/11 x64 installer (requires [Inno Setup 6](https://jrsoftware.org/isinfo.php), installable via `winget install JRSoftware.InnoSetup`) into `dist\CozyDoSetup-0.1.0-win-x64.exe`:
+
+```powershell
+.\build.ps1 -Installer
+```
+
+The installer installs per-user into `%LocalAppData%\Programs\CozyDo` (no UAC admin prompt required), optionally enables **Start with Windows**, creates Start Menu / optional Desktop shortcuts, and cleanly removes the startup entry on uninstall while keeping your `%LocalAppData%\CozyDo` data safe.
 
 ### Hot-Reload Development Mode
 
@@ -49,7 +60,7 @@ dotnet run --project src\CozyDo.Host -- --dev
 | **`Win + \`** | **Peek Native Windows Desktop** (hides CozyDo temporarily to reveal your untouched native wallpaper and desktop icons; press `Win + \` again to return). |
 | **`Ctrl + K`** | Opens global workspace **Search** across all project notes, tasks, files, and links. |
 | **`Esc`** | Blurs active text inputs or closes open modal drawers back to the `Home` dashboard. |
-| **System Tray (`CozyDo`)** | Right-click anytime to *Peek Native Desktop*, *Re-anchor Surfaces*, *Open Animal Packs Folder*, *Open Data Folder*, or *Quit CozyDo*. |
+| **System Tray (`CozyDo`)** | Right-click anytime to *Peek Native Desktop*, *Re-anchor Surfaces*, *Open Animal Packs Folder*, *Open Data Folder*, toggle *Start with Windows*, or *Quit CozyDo*. |
 
 ---
 

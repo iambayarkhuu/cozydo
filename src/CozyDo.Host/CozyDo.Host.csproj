@@ -11,6 +11,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>CozyDo</AssemblyName>
     <RootNamespace>CozyDo.Host</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>CozyDo</Product>
+    <Company>CozyDo</Company>
+    <Description>Real 3D Watercolor Meadow Desktop Workspace for Windows 11</Description>
+    <ApplicationIcon>Assets\cozydo.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,7 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="Assets\cozydo.ico" CopyToOutputDirectory="PreserveNewest" />
     <None Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="wwwroot" />
+    <None Include="..\..\chrome-extension\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="chrome-extension" />
   </ItemGroup>
 
 </Project>

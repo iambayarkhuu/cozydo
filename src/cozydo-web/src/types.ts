@@ -6,6 +6,7 @@ export type SidebarTab =
   | 'notes'
   | 'tasks'
   | 'files'
+  | 'chrome'
   | 'projects'
   | 'animals'
   | 'search'
@@ -29,6 +30,59 @@ export interface ProjectFileRef {
   path: string;
   isDirectory: boolean;
   addedAt: string;
+}
+
+export interface ChromeTabItem {
+  tabId: number;
+  title: string;
+  url: string;
+  favIconUrl?: string | null;
+  pinned: boolean;
+  active: boolean;
+  groupKey?: string | null;
+}
+
+export interface ChromeTabGroupItem {
+  groupKey: string;
+  title: string;
+  color: string;
+  collapsed: boolean;
+}
+
+export interface ChromeWindowBounds {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  state: string;
+}
+
+export interface ProjectChromeSession {
+  isAttached: boolean;
+  liveWindowId?: number | null;
+  lastSessionId?: string | null;
+  lastClosedWasTabSession?: boolean;
+  autoSyncToLinks: boolean;
+  bounds?: ChromeWindowBounds | null;
+  tabs: ChromeTabItem[];
+  tabGroups: ChromeTabGroupItem[];
+  updatedAt?: string | null;
+}
+
+export interface LiveChromeWindowSummary {
+  windowId: number;
+  attachedProjectId?: string | null;
+  tabCount: number;
+  title: string;
+  focused: boolean;
+}
+
+export interface ChromeBridgeStatusPayload {
+  connected: boolean;
+  extensionId: string;
+  extensionDirectory: string;
+  nativeHostRegistered: boolean;
+  openWindows: LiveChromeWindowSummary[];
 }
 
 export interface PinnedAppItem {
@@ -64,6 +118,7 @@ export interface MeadowProject {
   tasks: ProjectTask[];
   links: ProjectLink[];
   fileRefs: ProjectFileRef[];
+  chromeSession?: ProjectChromeSession | null;
 }
 
 export interface WorkspaceState {
@@ -127,6 +182,8 @@ export type HostToWebMessage =
   | { type: 'monitor.occlusion'; occluded: boolean }
   | { type: 'theme.sync'; theme: WindowsThemePayload }
   | { type: 'packs.catalog'; packs: AnimalPackDescriptor[] }
+  | { type: 'startup.sync'; enabled: boolean }
+  | { type: 'chrome.status'; status: ChromeBridgeStatusPayload }
   | { type: 'camera.sync'; pose: CameraPose }
   | { type: 'meadow.settings'; ecoMode: boolean }
   | { type: 'toast'; message: string };

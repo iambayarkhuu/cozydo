@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Text.Json;
+using CozyDo.Host.Chrome;
 using CozyDo.Host.Data;
 using CozyDo.Host.Native;
 using Microsoft.Web.WebView2.Core;
@@ -22,12 +23,15 @@ internal sealed class DesktopCoordinator : ApplicationContext
 
     private readonly string? _devServerUrl;
     private readonly bool _smokeTest;
+    private readonly bool _launchedAtStartup;
     private readonly string _wwwrootPath;
     private readonly Dictionary<string, DesktopSurfaceForm> _surfaces = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly NotifyIcon _trayIcon;
     private readonly ToolStripMenuItem _peekMenuItem;
+    private readonly ToolStripMenuItem _startWithWindowsMenuItem;
     private readonly SystemEventWindow _messageWindow;
+    private readonly SynchronizationContext _uiSyncContext;
     private readonly Timer _occlusionTimer;
 
     // Keep delegate rooted so GC never collects the native WinEvent callback!
@@ -45,25 +49,46 @@ internal sealed class DesktopCoordinator : ApplicationContext
 
     public WorkspaceStore Store { get; }
     public PackRegistry Packs { get; }
+    public ChromeBridgeServer ChromeBridge { get; }
     public bool IsDesktopRaised { get; private set; }
 
-    public DesktopCoordinator(string? devServerUrl, bool smokeTest)
+    public DesktopCoordinator(string? devServerUrl, bool smokeTest, bool launchedAtStartup = false)
     {
+        if (SynchronizationContext.Current is null)
+        {
+            SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+        }
+        _uiSyncContext = SynchronizationContext.Current!;
+
         _devServerUrl = devServerUrl;
         _smokeTest = smokeTest;
+        _launchedAtStartup = launchedAtStartup;
         _wwwrootPath = ResolveWwwrootPath();
         Store = new WorkspaceStore();
         Packs = new PackRegistry(Store.StorageDirectory);
+        ChromeBridge = new ChromeBridgeServer(this);
         _cachedThemeJson = BuildThemeSyncJson();
         _cachedPacksJson = BuildPacksCatalogJson();
 
         // 1. Register emergency & convenience System Tray icon BEFORE locking any desktop surface
         _peekMenuItem = new ToolStripMenuItem("Peek Native Windows Desktop (Win+\\)", null, (_, _) => TogglePeekNativeDesktop());
+        _startWithWindowsMenuItem = new ToolStripMenuItem("Start with Windows", null, (_, _) =>
+        {
+            bool nextState = !AutoStartupService.IsEnabled();
+            SetStartWithWindows(nextState, originSurface: null);
+        })
+        {
+            Checked = AutoStartupService.IsEnabled()
+        };
+
         var contextMenu = new ContextMenuStrip();
         contextMenu.Items.Add(_peekMenuItem);
         contextMenu.Items.Add(new ToolStripMenuItem("Re-anchor Meadow Surfaces", null, (_, _) => RebindShellAndAnchor()));
+        contextMenu.Items.Add(new ToolStripMenuItem("Open Chrome Extension Folder", null, (_, _) => WorkspaceStore.OpenWithWindowsDefault(NativeMessagingRegistrar.ResolveExtensionDirectory())));
         contextMenu.Items.Add(new ToolStripMenuItem("Open Animal Packs Folder", null, (_, _) => WorkspaceStore.OpenWithWindowsDefault(Packs.PacksDirectory)));
         contextMenu.Items.Add(new ToolStripMenuItem("Open CozyDo Data Folder", null, (_, _) => WorkspaceStore.OpenWithWindowsDefault(Store.StorageDirectory)));
+        contextMenu.Items.Add(new ToolStripSeparator());
+        contextMenu.Items.Add(_startWithWindowsMenuItem);
         contextMenu.Items.Add(new ToolStripSeparator());
         contextMenu.Items.Add(new ToolStripMenuItem("Quit CozyDo", null, (_, _) => ExitThread()));
 
@@ -111,6 +136,9 @@ internal sealed class DesktopCoordinator : ApplicationContext
         _occlusionTimer = new Timer { Interval = 1000 };
         _occlusionTimer.Tick += (_, _) => CheckPerMonitorOcclusion();
 
+        // 5. Start local Named Pipe server for CozyDo Chrome Extension Native Messaging bridge
+        ChromeBridge.Start();
+
         _ = InitializeAsync();
     }
 
@@ -118,6 +146,17 @@ internal sealed class DesktopCoordinator : ApplicationContext
     {
         try
         {
+            if (_launchedAtStartup)
+            {
+                // Give Explorer/Progman a brief moment to settle right after Windows sign-in
+                for (int attempt = 0; attempt < 15; attempt++)
+                {
+                    var (root, defView) = Win32Interop.FindShellDesktopHost();
+                    if (root != IntPtr.Zero && defView != IntPtr.Zero) break;
+                    await Task.Delay(500);
+                }
+            }
+
             string webViewDataDir = Path.Combine(Store.StorageDirectory, "WebView2");
             _webViewEnv = await CoreWebView2Environment.CreateAsync(userDataFolder: webViewDataDir);
 
@@ -413,6 +452,98 @@ internal sealed class DesktopCoordinator : ApplicationContext
         {
             surface.BroadcastWorkspaceJson(json);
         }
+        ChromeBridge.BroadcastWorkspaceToExtension();
+    }
+
+    public void RunOnUiThread(Action action)
+    {
+        if (SynchronizationContext.Current == _uiSyncContext)
+        {
+            action();
+        }
+        else
+        {
+            _uiSyncContext.Post(_ =>
+            {
+                try
+                {
+                    action();
+                }
+                catch
+                {
+                    // Ignore UI dispatch race during shutdown
+                }
+            }, null);
+        }
+    }
+
+    public string GetChromeStatusSyncJson()
+    {
+        var status = ChromeBridge.GetStatusSnapshot();
+        return JsonSerializer.Serialize(new { type = "chrome.status", status }, WorkspaceStore.JsonOptions);
+    }
+
+    public void BroadcastChromeStatusFromServer()
+    {
+        RunOnUiThread(() =>
+        {
+            string json = GetChromeStatusSyncJson();
+            foreach (var surface in _surfaces.Values)
+            {
+                surface.SendRawJsonMessage(json);
+            }
+        });
+    }
+
+    public void BroadcastWorkspaceAndChromeStatusFromServer()
+    {
+        RunOnUiThread(() =>
+        {
+            string wsJson = Store.GetSnapshotJson();
+            string chromeJson = GetChromeStatusSyncJson();
+            foreach (var surface in _surfaces.Values)
+            {
+                surface.BroadcastWorkspaceJson(wsJson);
+                surface.SendRawJsonMessage(chromeJson);
+            }
+        });
+    }
+
+    public void NotifyPrimaryToast(string message)
+    {
+        RunOnUiThread(() =>
+        {
+            var target = _surfaces.Values.FirstOrDefault(s => s.IsPrimaryMonitor)
+                         ?? _surfaces.Values.FirstOrDefault();
+            target?.SendToast(message);
+        });
+    }
+
+    public void PrepareForExternalWindowActivation()
+    {
+        Win32Interop.GrantForegroundActivation();
+        RunOnUiThread(() =>
+        {
+            Win32Interop.GrantForegroundActivation();
+            if (IsDesktopRaised)
+            {
+                IsDesktopRaised = false;
+                ApplyZOrderToAllSurfaces();
+            }
+        });
+    }
+
+    public void FocusChromeWindowOnUiThread(string? titleHint)
+    {
+        RunOnUiThread(() =>
+        {
+            if (IsDesktopRaised)
+            {
+                IsDesktopRaised = false;
+                ApplyZOrderToAllSurfaces();
+            }
+            _ = Win32Interop.TryFocusChromeWindow(titleHint);
+        });
     }
 
     public void SendCurrentSharedStateTo(DesktopSurfaceForm target)
@@ -492,6 +623,45 @@ internal sealed class DesktopCoordinator : ApplicationContext
     public string GetThemeSyncJson() => _cachedThemeJson;
     public string GetPacksCatalogJson() => _cachedPacksJson;
 
+    public string GetStartupSyncJson()
+    {
+        bool enabled = AutoStartupService.IsEnabled();
+        return JsonSerializer.Serialize(new { type = "startup.sync", enabled }, WorkspaceStore.JsonOptions);
+    }
+
+    public void SetStartWithWindows(bool enabled, DesktopSurfaceForm? originSurface = null)
+    {
+        bool ok = AutoStartupService.SetEnabled(enabled);
+        bool actual = AutoStartupService.IsEnabled();
+        _startWithWindowsMenuItem.Checked = actual;
+
+        string json = JsonSerializer.Serialize(new { type = "startup.sync", enabled = actual }, WorkspaceStore.JsonOptions);
+        foreach (var surface in _surfaces.Values)
+        {
+            surface.SendRawJsonMessage(json);
+        }
+
+        string toastMsg = ok
+            ? (actual ? "CozyDo will start automatically with Windows" : "Removed CozyDo from Windows startup")
+            : "Could not update Windows startup setting";
+
+        if (originSurface is not null)
+        {
+            originSurface.SendToast(toastMsg);
+        }
+        else
+        {
+            foreach (var surface in _surfaces.Values)
+            {
+                if (surface.IsPrimaryMonitor)
+                {
+                    surface.SendToast(toastMsg);
+                    break;
+                }
+            }
+        }
+    }
+
     public void RefreshAndBroadcastWindowsTheme()
     {
         string next = BuildThemeSyncJson();
@@ -569,6 +739,7 @@ internal sealed class DesktopCoordinator : ApplicationContext
 
     protected override void ExitThreadCore()
     {
+        ChromeBridge.Dispose();
         _occlusionTimer.Stop();
         _occlusionTimer.Dispose();
 
@@ -612,6 +783,19 @@ internal sealed class DesktopCoordinator : ApplicationContext
 
     private static Icon CreateMeadowTrayIcon()
     {
+        try
+        {
+            string icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "cozydo.ico");
+            if (File.Exists(icoPath))
+            {
+                return new Icon(icoPath, 32, 32);
+            }
+        }
+        catch
+        {
+            // Fall back to GDI-drawn icon
+        }
+
         using var bmp = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bmp))
         {
