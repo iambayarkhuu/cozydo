@@ -15,14 +15,12 @@ import {
   Inbox,
   LayoutGrid,
   MapPin,
-  MoreHorizontal,
   NotebookPen,
   Paperclip,
   Play,
   Plus,
   RotateCcw,
   SlidersHorizontal,
-  Sparkles,
   Sun,
   X,
   Zap,
@@ -72,14 +70,70 @@ export function GreetingHeader({
           type="button"
           className="desk-customize-pill frosted-chrome"
           onClick={onOpenDeskPicker}
-          title="Pick which widgets appear on your desk and adjust visual density"
+          title="Choose which cards show on your desk"
         >
           <SlidersHorizontal size={13} />
-          <span>Customize Desk</span>
+          <span>Edit layout</span>
         </button>
       </div>
       <p className="greeting-subtitle">{subtitle || 'Have a productive and cozy day ♡'}</p>
     </div>
+  );
+}
+
+export function GettingStartedCard({
+  projectName,
+  onOpenProjects,
+  onDismiss,
+}: {
+  projectName: string;
+  onOpenProjects: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <section className="getting-started-card frosted-chrome" aria-label="Getting started">
+      <div className="frosted-card-header" style={{ marginBottom: 2 }}>
+        <div className="frosted-title">
+          <Compass size={14} />
+          <span>Getting started</span>
+        </div>
+        <button
+          type="button"
+          className="chrome-mini-pill subtle"
+          onClick={onDismiss}
+          title="Hide this card (bring it back anytime from Edit layout)"
+        >
+          Got it
+        </button>
+      </div>
+
+      <ol className="getting-started-steps">
+        <li>
+          <span className="getting-started-step-row">
+            <span>Pick or create a project:</span>
+            <button
+              type="button"
+              className="chrome-mini-pill"
+              onClick={onOpenProjects}
+            >
+              Open All projects
+            </button>
+          </span>
+        </li>
+        <li>
+          Write your next step in the &ldquo;Next step&rdquo; box below, and add tasks in Today&apos;s
+          tasks.
+        </li>
+        <li>
+          Drag files, folders or web links onto the desktop to save shortcuts to{' '}
+          <strong>{projectName}</strong>. Your files are never moved.
+        </li>
+      </ol>
+
+      <div className="getting-started-footer">
+        <span>Tip: hover any button to see what it does.</span>
+      </div>
+    </section>
   );
 }
 
@@ -88,23 +142,25 @@ export function DeskQuickPickerPopover({
   visualDensity,
   onToggleWidget,
   onChangeDensity,
+  onShowGettingStarted,
   onClose,
 }: {
   visibleWidgets: string[];
   visualDensity: VisualDensity;
   onToggleWidget: (widgetId: string) => void;
   onChangeDensity: (density: VisualDensity) => void;
+  onShowGettingStarted?: () => void;
   onClose: () => void;
 }) {
   const widgetOptions: Array<{ id: string; label: string }> = [
-    { id: 'focus-bar', label: 'Project Presence & Next Action' },
-    { id: 'notes', label: 'Quick Notes Stationery' },
-    { id: 'tasks', label: "Today's Tasks Stationery" },
-    { id: 'inbox', label: 'Quick Inbox Capture Card' },
-    { id: 'weather', label: 'Weather Pill' },
-    { id: 'apps', label: 'Pinned Apps Launcher' },
-    { id: 'calendar', label: 'Monthly Calendar' },
-    { id: 'projects', label: 'Projects & Chrome Switcher' },
+    { id: 'focus-bar', label: 'Current project & next step' },
+    { id: 'notes', label: 'Quick notes' },
+    { id: 'tasks', label: "Today's tasks" },
+    { id: 'inbox', label: 'Inbox (quick save)' },
+    { id: 'weather', label: 'Weather' },
+    { id: 'apps', label: 'Pinned apps' },
+    { id: 'calendar', label: 'Calendar' },
+    { id: 'projects', label: 'Project list' },
   ];
 
   return (
@@ -112,10 +168,10 @@ export function DeskQuickPickerPopover({
       <div className="frosted-card-header">
         <div className="frosted-title">
           <SlidersHorizontal size={14} />
-          <span>Pick Your Working Desk</span>
+          <span>Choose what&apos;s on your desk</span>
         </div>
-        <button type="button" className="frosted-more-btn" onClick={onClose}>
-          <X size={15} />
+        <button type="button" className="chrome-mini-pill subtle" onClick={onClose}>
+          <X size={13} /> Close
         </button>
       </div>
 
@@ -127,10 +183,13 @@ export function DeskQuickPickerPopover({
             className={`seg-btn ${visualDensity === d ? 'active' : ''}`}
             onClick={() => onChangeDensity(d)}
           >
-            {d === 'minimal' ? 'Calm Minimal' : d === 'balanced' ? 'Cozy Balanced' : 'Full Studio'}
+            {d === 'minimal' ? 'Simple' : d === 'balanced' ? 'Standard' : 'Everything'}
           </button>
         ))}
       </div>
+      <p className="desk-density-hint">
+        Simple shows only your project, next step and weather.
+      </p>
 
       <div className="desk-widget-checks">
         {widgetOptions.map((w) => {
@@ -147,6 +206,18 @@ export function DeskQuickPickerPopover({
           );
         })}
       </div>
+
+      {onShowGettingStarted && (
+        <div style={{ paddingTop: 4, borderTop: '1px solid var(--chrome-border)' }}>
+          <button
+            type="button"
+            className="text-action-btn"
+            onClick={onShowGettingStarted}
+          >
+            Show getting-started tips
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -190,12 +261,12 @@ export function ProjectPresenceCard({
           <div>
             <div className="presence-name-row">
               <strong>{project.name}</strong>
-              {project.dna.isTemporary && <span className="pack-tag">Temp Desk</span>}
+              {project.dna.isTemporary && <span className="pack-tag">Temporary</span>}
               <button
                 type="button"
                 className={`heartbeat-pill tone-${heartbeat.tone}`}
                 onClick={() => onOpenTab('workspace')}
-                title={`${heartbeat.description} (Click to configure Project DNA)`}
+                title={`Project status: ${heartbeat.description}. Click to change it in Project setup.`}
               >
                 <span className="hb-dot" />
                 {heartbeat.label}
@@ -205,12 +276,12 @@ export function ProjectPresenceCard({
               type="button"
               className="previously-summary-btn"
               onClick={() => onOpenTab('memory')}
-              title="Open Project Memory & 'What was I working on?' summary"
+              title="See this project's history"
             >
               <Clock size={11} />
               <span>
                 {lastMemory
-                  ? `Previously (${formatRelativeTime(lastMemory.timestamp)}): ${lastMemory.summary}`
+                  ? `Last time (${formatRelativeTime(lastMemory.timestamp)}): ${lastMemory.summary}`
                   : `${project.dna.category}${project.dna.goal ? ` · ${project.dna.goal}` : ''}`}
               </span>
             </button>
@@ -223,9 +294,9 @@ export function ProjectPresenceCard({
               className="recipe-mini-select"
               value={selectedRecipeId}
               onChange={(e) => setSelectedRecipeId(e.target.value)}
-              aria-label="Choose Workspace Recipe"
+              aria-label="Choose which set of apps to open"
             >
-              <option value="">Default Workspace</option>
+              <option value="">All project apps</option>
               {project.recipes.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}
@@ -237,18 +308,18 @@ export function ProjectPresenceCard({
             type="button"
             className="accent-btn launch-ws-btn"
             onClick={() => onLaunchWorkspace(selectedRecipeId || project.dna.defaultRecipeId)}
-            title="Open project apps, folders, Chrome tabs, and restore window arrangement"
+            title="Opens this project's apps, folders and browser tabs, and arranges the windows the way you saved them (set this up in Project setup)"
           >
             <Play size={13} />
-            <span>Open Workspace</span>
+            <span>Open project apps</span>
           </button>
         </div>
       </div>
 
-      {/* Next Action Bar ("What's the single next thing I should do?") */}
+      {/* Next step bar */}
       <div className="next-action-bar">
         <span className="next-action-tag">
-          <Compass size={12} /> Next Action
+          <Compass size={12} /> Next step
         </span>
 
         {nextAction ? (
@@ -257,7 +328,7 @@ export function ProjectPresenceCard({
               type="button"
               className="circle-check-row"
               onClick={() => onCompleteNextAction(nextAction.id)}
-              title="Complete Next Action and advance"
+              title="Mark as done"
             >
               <span className="circle-box" />
               <span className="next-action-text">{nextAction.text}</span>
@@ -269,7 +340,7 @@ export function ProjectPresenceCard({
                 type="button"
                 className="attached-res-chip"
                 onClick={() => hostBridge.openTarget(res.target)}
-                title={`Open attached resource: ${res.target}`}
+                title={`Open attached shortcut: ${res.target}`}
               >
                 <Paperclip size={10} />
                 <span>{res.label}</span>
@@ -278,11 +349,11 @@ export function ProjectPresenceCard({
 
             <button
               type="button"
-              className="frosted-more-btn"
+              className="chrome-mini-pill subtle"
               onClick={() => onOpenTab('tasks')}
-              title="Change Next Action or attach files/links"
+              title="Change the next step or attach files and links"
             >
-              <Sparkles size={13} />
+              Edit
             </button>
           </div>
         ) : (
@@ -297,12 +368,12 @@ export function ProjectPresenceCard({
           >
             <input
               type="text"
-              placeholder={`What's the next single step for ${project.name}?`}
+              placeholder={`What's the very next thing to do for ${project.name}?`}
               value={quickNext}
               onChange={(e) => setQuickNext(e.target.value)}
             />
             <button type="submit" className="chrome-mini-pill">
-              Set
+              Save
             </button>
           </form>
         )}
@@ -329,16 +400,16 @@ export function QuickInboxDeskCard({
           <Inbox size={14} />
           <span>{project.name} Inbox</span>
           {project.inbox.length > 0 && (
-            <span className="pack-tag">{project.inbox.length} unsorted</span>
+            <span className="pack-tag">{project.inbox.length} to sort</span>
           )}
         </div>
         <button
           type="button"
-          className="frosted-more-btn"
+          className="chrome-mini-pill subtle"
           onClick={onOpenInbox}
-          title="Triage Project Inbox"
+          title="Open the Inbox to sort these items"
         >
-          <MoreHorizontal size={15} />
+          Open
         </button>
       </div>
       <form
@@ -352,12 +423,12 @@ export function QuickInboxDeskCard({
       >
         <input
           type="text"
-          placeholder="Toss a quick link, idea, or note into Inbox (decide where it goes later)..."
+          placeholder="Save a link or idea here to sort later…"
           value={captureText}
           onChange={(e) => setCaptureText(e.target.value)}
         />
         <button type="submit" className="chrome-mini-pill">
-          <Plus size={13} /> Toss
+          <Plus size={13} /> Save
         </button>
       </form>
     </section>
@@ -405,11 +476,11 @@ export function QuickNotesCard({
         </div>
         <button
           type="button"
-          className="card-more-btn"
+          className="card-action-pill"
           onClick={onExpandNotes}
-          title={`Open full ${project.name} notes & version history`}
+          title={`Open all ${project.name} notes and earlier versions`}
         >
-          <MoreHorizontal size={16} />
+          Open
         </button>
       </div>
 
@@ -430,7 +501,7 @@ export function QuickNotesCard({
         >
           {lines.length === 0 ? (
             <p className="empty-stationery">
-              Click here to jot down cozy notes for {project.name}...
+              Click here to write a note for {project.name}…
             </p>
           ) : (
             lines.slice(0, 4).map((line, idx) => (
@@ -445,11 +516,11 @@ export function QuickNotesCard({
       <form className="stationery-add-pill" onSubmit={handleAppendLine}>
         <input
           type="text"
-          placeholder="Add a new note..."
+          placeholder="Write a note and press Enter"
           value={quickLine}
           onChange={(e) => setQuickLine(e.target.value)}
         />
-        <button type="submit" aria-label="Add note line">
+        <button type="submit" title="Add note" aria-label="Add note">
           <Plus size={15} />
         </button>
       </form>
@@ -541,11 +612,11 @@ export function TodaysTasksCard({
           </span>
           <button
             type="button"
-            className="card-more-btn"
+            className="card-action-pill"
             onClick={onExpandTasks}
-            title="Open Kanban board, milestones & task attachments"
+            title="Open the full task list, board and milestones"
           >
-            <MoreHorizontal size={15} />
+            Open
           </button>
         </div>
       </div>
@@ -557,6 +628,7 @@ export function TodaysTasksCard({
               type="button"
               className="circle-check-row"
               onClick={() => onToggleTask(t.id)}
+              title={t.done ? 'Mark as not done' : 'Mark as done'}
             >
               <span className={`circle-box ${t.done ? 'checked' : ''}`}>
                 {t.done && <Check size={11} strokeWidth={3} />}
@@ -571,7 +643,7 @@ export function TodaysTasksCard({
               {Boolean(t.attachedIds?.length) && (
                 <span
                   className="task-calm-chip"
-                  title={`${t.attachedIds!.length} attached resource(s)`}
+                  title={`${t.attachedIds!.length} attached shortcut(s)`}
                 >
                   <Paperclip size={9} /> {t.attachedIds!.length}
                 </span>
@@ -582,6 +654,7 @@ export function TodaysTasksCard({
               className="subtle-del"
               onClick={() => onRemoveTask(t.id)}
               title="Remove task"
+              aria-label="Remove task"
             >
               <X size={12} />
             </button>
@@ -592,11 +665,11 @@ export function TodaysTasksCard({
       <form className="stationery-task-input" onSubmit={submit}>
         <input
           type="text"
-          placeholder="Add a task..."
+          placeholder="Add a task and press Enter"
           value={taskInput}
           onChange={(e) => setTaskInput(e.target.value)}
         />
-        <button type="submit" aria-label="Add task">
+        <button type="submit" title="Add task" aria-label="Add task">
           <Plus size={14} />
         </button>
       </form>
@@ -633,11 +706,11 @@ export function WeatherWidget({
         </div>
         <button
           type="button"
-          className="frosted-more-btn"
+          className="chrome-mini-pill subtle"
           onClick={onOpenWeatherSettings}
-          title="Configure weather city"
+          title="Change weather city in Settings"
         >
-          <MoreHorizontal size={15} />
+          Edit
         </button>
       </div>
       <div className="weather-city-row">
@@ -689,20 +762,20 @@ export function AppsLauncherWidget({
           {isNativeHost && (
             <button
               type="button"
-              className="frosted-more-btn"
+              className="chrome-mini-pill subtle"
               onClick={() => hostBridge.pickPinnedApp()}
-              title="Pin an application or shortcut (.exe / .lnk)"
+              title="Pin an app or shortcut (.exe or .lnk)"
             >
-              <Plus size={15} />
+              + Add
             </button>
           )}
           <button
             type="button"
-            className="frosted-more-btn"
+            className="chrome-mini-pill subtle"
             onClick={() => setEditMode((v) => !v)}
-            title="Toggle unpin buttons"
+            title={editMode ? 'Stop editing pinned apps' : 'Show remove buttons on pinned apps'}
           >
-            <MoreHorizontal size={15} />
+            {editMode ? 'Done' : 'Edit'}
           </button>
         </div>
       </div>
@@ -734,6 +807,7 @@ export function AppsLauncherWidget({
                 className="app-unpin-badge"
                 onClick={() => onRemoveApp(app.id)}
                 title="Unpin app"
+                aria-label={`Unpin ${app.name}`}
               >
                 <X size={10} />
               </button>
@@ -797,6 +871,7 @@ export function CalendarWidget() {
             type="button"
             className="frosted-more-btn"
             onClick={() => stepMonth(-1)}
+            title="Previous month"
             aria-label="Previous month"
           >
             <ChevronLeft size={15} />
@@ -805,6 +880,7 @@ export function CalendarWidget() {
             type="button"
             className="frosted-more-btn"
             onClick={() => stepMonth(1)}
+            title="Next month"
             aria-label="Next month"
           >
             <ChevronRight size={15} />
@@ -864,7 +940,7 @@ export function ProjectsWidget({
       <div className="frosted-card-header">
         <div className="frosted-title">
           <Folder size={15} className="accent-folder-ico" />
-          <span>{focusPresenceMode ? 'Focused Project' : 'Projects'}</span>
+          <span>{focusPresenceMode ? 'Focus mode: 1 project' : 'Projects'}</span>
         </div>
         <div className="frosted-actions">
           {focusPresenceMode && projects.length > 1 && (
@@ -872,18 +948,26 @@ export function ProjectsWidget({
               type="button"
               className="chrome-mini-pill subtle"
               onClick={onToggleFocusPresence}
-              title="Exit Project Presence to see all projects"
+              title="Turn off focus mode to see all projects"
             >
-              Show All
+              Show all
             </button>
           )}
           <button
             type="button"
-            className="frosted-more-btn"
+            className="chrome-mini-pill"
             onClick={() => onManageProjects('projects')}
-            title="Manage projects, temporary desks & portable handoff"
+            title="Create a new project"
           >
-            <MoreHorizontal size={15} />
+            + New
+          </button>
+          <button
+            type="button"
+            className="chrome-mini-pill subtle"
+            onClick={() => onManageProjects('projects')}
+            title="Rename, switch, import or delete projects"
+          >
+            Manage
           </button>
         </div>
       </div>
@@ -903,7 +987,7 @@ export function ProjectsWidget({
                 <span className="proj-left">
                   <Folder size={15} style={{ color: p.color }} fill={p.color} />
                   <span className="proj-name">{p.name}</span>
-                  {p.dna?.isTemporary && <span className="temp-mini-tag">Temp</span>}
+                  {p.dna?.isTemporary && <span className="temp-mini-tag">Temporary</span>}
                   {isActive && <span className="proj-active-dot" />}
                   {projLiveChrome && (
                     <span className="proj-chrome-live-dot" title="Chrome window open" />
@@ -922,15 +1006,15 @@ export function ProjectsWidget({
             type="button"
             className="chrome-quick-status"
             onClick={() => onManageProjects('chrome')}
-            title={`Manage Chrome window & tabs for ${activeProject.name}`}
+            title={`Manage Chrome tabs for ${activeProject.name}`}
           >
             <Globe size={13} className={isLiveOpen ? 'chrome-ico-live' : ''} />
             <span>
               {isLiveOpen
-                ? `Chrome (${savedTabCount} live)`
+                ? `Chrome · ${savedTabCount} tabs open`
                 : cs?.isAttached && savedTabCount > 0
-                ? `Chrome (${savedTabCount} closed)`
-                : 'Chrome Window'}
+                ? `Chrome · ${savedTabCount} tabs saved`
+                : 'Browser tabs'}
             </span>
           </button>
 
@@ -941,15 +1025,15 @@ export function ProjectsWidget({
                   type="button"
                   className="chrome-mini-pill"
                   onClick={() => hostBridge.chromeOpenOrRestoreWindow(activeProject.id)}
-                  title="Bring attached Chrome window to front"
+                  title="Bring this project's Chrome window to the front"
                 >
-                  Focus
+                  Show
                 </button>
                 <button
                   type="button"
                   className="chrome-mini-pill subtle"
                   onClick={() => hostBridge.chromeCloseWindow(activeProject.id)}
-                  title="Close window (can reopen via Ctrl+Shift+T)"
+                  title="Close window (you can reopen its tabs later)"
                 >
                   Close
                 </button>
@@ -959,7 +1043,7 @@ export function ProjectsWidget({
                 type="button"
                 className="chrome-mini-pill"
                 onClick={() => hostBridge.chromeOpenOrRestoreWindow(activeProject.id)}
-                title="Reopen project Chrome window (Ctrl+Shift+T restore)"
+                title="Reopen saved Chrome tabs for this project"
               >
                 <RotateCcw size={11} />
                 {cs?.isAttached ? 'Reopen' : 'Open'}
@@ -969,8 +1053,9 @@ export function ProjectsWidget({
                 type="button"
                 className="chrome-mini-pill subtle"
                 onClick={() => onManageProjects('chrome')}
+                title="Link a Chrome window to this project"
               >
-                Attach
+                Set up
               </button>
             )}
           </div>

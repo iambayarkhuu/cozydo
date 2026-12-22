@@ -44,6 +44,7 @@ import {
   ProjectInboxView,
   WorkspaceDnaAndRecipesView,
 } from './ProjectStudioViews';
+import { PAGE_INFO } from './pageInfo';
 import type {
   AnimalPackDescriptor,
   ChromeBridgeStatusPayload,
@@ -230,29 +231,44 @@ export function WorkspaceModals({
     onShowToast(`Snoozed non-urgent notifications for ${mins >= 60 ? `${mins / 60}h` : `${mins}m`}`);
   };
 
+  const pageInfo = PAGE_INFO[activeTab];
+
   return (
     <div
       className="modal-backdrop"
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="cozy-modal frosted-chrome studio-wide-modal">
         <header className="modal-header">
-          <div className="modal-title-row">
-            {activeTab === 'workspace' && <h2>{activeProject.name} — Workspace & Project DNA</h2>}
-            {activeTab === 'inbox' && <h2>{activeProject.name} — Quick Inbox</h2>}
-            {activeTab === 'notes' && <h2>{activeProject.name} — Field Notes & History</h2>}
-            {activeTab === 'tasks' && <h2>{activeProject.name} — Plan, Kanban & Milestones</h2>}
-            {activeTab === 'files' && <h2>{activeProject.name} — Files, Cloud & Resource Library</h2>}
-            {activeTab === 'chrome' && <h2>{activeProject.name} — Chrome Window & Live Tabs</h2>}
-            {activeTab === 'memory' && <h2>{activeProject.name} — Memory & Decision Log</h2>}
-            {activeTab === 'projects' && <h2>Projects, Temp Desks & Portable Handoff</h2>}
-            {activeTab === 'animals' && <h2>3D Animal Sanctuary & Local Packs</h2>}
-            {activeTab === 'search' && <h2>Universal Workspace Search</h2>}
-            {activeTab === 'settings' && <h2>Calm Schedule, Desk & Windows Settings</h2>}
+          <div className="modal-header-text">
+            <div className="modal-title-row">
+              <h2>{pageInfo.title}</h2>
+              {pageInfo.projectScoped && (
+                <span className="modal-project-chip">
+                  <span
+                    className="modal-project-dot"
+                    style={{ backgroundColor: activeProject.color }}
+                    aria-hidden="true"
+                  />
+                  in {activeProject.name}
+                </span>
+              )}
+            </div>
+            {pageInfo.description && (
+              <p className="modal-subtitle">{pageInfo.description}</p>
+            )}
           </div>
-          <button type="button" className="frosted-more-btn" onClick={onClose} title="Close (Esc)">
-            <X size={18} />
+          <button
+            type="button"
+            className="chrome-mini-pill subtle modal-close-btn"
+            onClick={onClose}
+            title="Close (Esc)"
+          >
+            <X size={14} /> Close
           </button>
         </header>
 
@@ -283,8 +299,7 @@ export function WorkspaceModals({
             <div className="modal-stack">
               <div className="files-action-bar">
                 <p className="modal-hint" style={{ margin: 0 }}>
-                  Notes auto-save live across all monitors and automatically keep rolling history
-                  snapshots.
+                  Notes save automatically across all monitors, along with earlier versions.
                 </p>
                 <div className="row-btns">
                   <button
@@ -380,21 +395,21 @@ export function WorkspaceModals({
                     className={`seg-btn ${plannerMode === 'list' ? 'active' : ''}`}
                     onClick={() => setPlannerMode('list')}
                   >
-                    Checklist ({activeProject.tasks.length})
+                    List ({activeProject.tasks.length})
                   </button>
                   <button
                     type="button"
                     className={`seg-btn ${plannerMode === 'kanban' ? 'active' : ''}`}
                     onClick={() => setPlannerMode('kanban')}
                   >
-                    Kanban Board
+                    Board
                   </button>
                   <button
                     type="button"
                     className={`seg-btn ${plannerMode === 'milestones' ? 'active' : ''}`}
                     onClick={() => setPlannerMode('milestones')}
                   >
-                    Goals & Milestones ({activeProject.milestones.length})
+                    Milestones ({activeProject.milestones.length})
                   </button>
                 </div>
               </div>
@@ -466,7 +481,7 @@ export function WorkspaceModals({
                             </span>
                             <span className={t.done ? 'line-done' : ''}>{t.text}</span>
                             {!t.done && t.isNextAction && (
-                              <span className="chrome-active-pill">Next Action</span>
+                              <span className="chrome-active-pill">Next step</span>
                             )}
                             {!t.done && t.priority === 'focus' && (
                               <span className="pack-tag">Focus</span>
@@ -486,7 +501,7 @@ export function WorkspaceModals({
                               <button
                                 type="button"
                                 className={`chrome-mini-pill ${t.isNextAction ? '' : 'subtle'}`}
-                                title="Set as the project's single obvious Next Action"
+                                title="Set as this project's next step"
                                 onClick={() =>
                                   onUpdateProject(activeProject.id, (p) => ({
                                     ...p,
@@ -640,7 +655,7 @@ export function WorkspaceModals({
                                 {activeProject.fileRefs.length === 0 &&
                                   activeProject.links.length === 0 && (
                                     <small className="modal-hint">
-                                      Link files or websites in <strong>Files & Cloud</strong> to attach them to tasks.
+                                      Link files or websites in <strong>Files &amp; links</strong> to attach them to tasks.
                                     </small>
                                   )}
                                 {activeProject.fileRefs.map((f) => {
@@ -1402,7 +1417,7 @@ export function WorkspaceModals({
                 </ul>
 
                 <div className="tag-filter-strip">
-                  <small className="modal-hint">Suggested Next Steps:</small>
+                  <small className="modal-hint">Suggested next steps:</small>
                   {briefing.suggestedNextActions.map((sug, i) => (
                     <span key={i} className="attached-res-chip">
                       {sug}
@@ -1433,7 +1448,7 @@ export function WorkspaceModals({
                   }));
                   setDecisionSummary('');
                   setDecisionDetail('');
-                  onShowToast('Logged decision to Project Memory');
+                  onShowToast('Saved decision to History');
                 }}
               >
                 <div className="modal-input-row">
@@ -1458,7 +1473,7 @@ export function WorkspaceModals({
 
               <div className="files-action-bar">
                 <h3 className="subhead" style={{ margin: 0 }}>
-                  Project Memory Timeline ({activeProject.memory.length})
+                  History Timeline ({activeProject.memory.length})
                 </h3>
                 <div className="row-btns">
                   <button
@@ -1502,8 +1517,8 @@ export function WorkspaceModals({
             <div className="modal-stack">
               <div className="files-action-bar">
                 <p className="modal-hint" style={{ margin: 0 }}>
-                  Create full projects, spin up short-lived Temporary Desks, or package a sanitized{' '}
-                  <code>.cozyproj.json</code> handoff for another computer.
+                  Each project keeps its own tasks, notes, files and links. Make one for each thing
+                  you&apos;re working on.
                 </p>
                 {isNativeHost && (
                   <button
@@ -1511,32 +1526,32 @@ export function WorkspaceModals({
                     className="accent-btn secondary"
                     onClick={() => hostBridge.pickImportHandoff()}
                   >
-                    <Upload size={14} /> Import Handoff (.cozyproj.json)
+                    <Upload size={14} /> Import project from file
                   </button>
                 )}
               </div>
 
-              {/* Secure Handoff Import Verification Banner */}
+              {/* Secure Import Check Banner */}
               {handoffPreview && (
                 <div className="studio-subcard">
                   <div className="chrome-tab-title-line">
                     <ShieldAlert size={16} />
                     <strong>
-                      Security Review — Import &ldquo;{handoffPreview.projectName}&rdquo;
+                      Check before importing &ldquo;{handoffPreview.projectName}&rdquo;
                     </strong>
                     <span className="pack-tag">{handoffPreview.category}</span>
                   </div>
                   <p className="modal-hint">
                     Contains <strong>{handoffPreview.tasksCount}</strong> task(s),{' '}
-                    <strong>{handoffPreview.linksCount}</strong> verified HTTPS link(s), and{' '}
-                    <strong>{handoffPreview.recipesCount}</strong> workspace recipe(s). External
-                    executable paths have been stripped for your safety.
+                    <strong>{handoffPreview.linksCount}</strong> HTTPS link(s), and{' '}
+                    <strong>{handoffPreview.recipesCount}</strong> app set(s). External app paths
+                    are removed for safety.
                   </p>
                   {handoffPreview.requiredApps.length > 0 && (
                     <small className="modal-hint">
                       Recommended apps on your PC:{' '}
                       <strong>{handoffPreview.requiredApps.join(', ')}</strong> (you can link your
-                      local copies in Project DNA after import).
+                      local copies in Project setup after import).
                     </small>
                   )}
                   <div className="modal-input-row">
@@ -1558,7 +1573,7 @@ export function WorkspaceModals({
                         onClearHandoffPreview();
                       }}
                     >
-                      <Check size={14} /> Confirm Safe Import
+                      <Check size={14} /> Import project
                     </button>
                     <button
                       type="button"
@@ -1572,7 +1587,7 @@ export function WorkspaceModals({
               )}
 
               <form
-                className="modal-input-row"
+                className="studio-subcard"
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!newProjName.trim()) return;
@@ -1581,36 +1596,46 @@ export function WorkspaceModals({
                   setNewProjTemp(false);
                 }}
               >
-                <input
-                  type="text"
-                  autoFocus
-                  placeholder="New project or temporary task workspace name..."
-                  value={newProjName}
-                  onChange={(e) => setNewProjName(e.target.value)}
-                />
-                <label className="chrome-autosync-toggle" title="Short-lived workspace for a quick task">
+                <span className="form-field-label">New project</span>
+                <div className="modal-input-row" style={{ flexWrap: 'wrap' }}>
                   <input
-                    type="checkbox"
-                    checked={newProjTemp}
-                    onChange={(e) => setNewProjTemp(e.target.checked)}
+                    type="text"
+                    autoFocus
+                    placeholder="Project name, e.g. Kitchen remodel or Thesis"
+                    value={newProjName}
+                    onChange={(e) => setNewProjName(e.target.value)}
                   />
-                  <span>Temp</span>
-                </label>
-                <div className="color-swatches">
-                  {PROJECT_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      className={`swatch-dot ${newProjColor === c ? 'selected' : ''}`}
-                      style={{ backgroundColor: c }}
-                      onClick={() => setNewProjColor(c)}
-                      aria-label={`Color ${c}`}
+                  <label
+                    className="chrome-autosync-toggle"
+                    title="For a short one-off task, easy to clean up later"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={newProjTemp}
+                      onChange={(e) => setNewProjTemp(e.target.checked)}
                     />
-                  ))}
+                    <span>Temporary</span>
+                  </label>
+                  <div className="color-swatches-labeled">
+                    <small className="modal-hint">Color</small>
+                    <div className="color-swatches">
+                      {PROJECT_COLORS.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          className={`swatch-dot ${newProjColor === c ? 'selected' : ''}`}
+                          style={{ backgroundColor: c }}
+                          onClick={() => setNewProjColor(c)}
+                          aria-label={`Color ${c}`}
+                          title="Choose project color"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <button type="submit" className="accent-btn">
+                    <Plus size={15} /> Create
+                  </button>
                 </div>
-                <button type="submit" className="accent-btn">
-                  <Plus size={15} /> Create
-                </button>
               </form>
 
               <ul className="modal-list">
@@ -1622,6 +1647,7 @@ export function WorkspaceModals({
                         type="text"
                         className="inline-proj-input"
                         value={p.name}
+                        aria-label={`Rename ${p.name}`}
                         onChange={(e) =>
                           onUpdateProject(p.id, (prev) => ({ ...prev, name: e.target.value }))
                         }
@@ -1633,7 +1659,8 @@ export function WorkspaceModals({
                         <button
                           type="button"
                           className="frosted-more-btn"
-                          title="Export sanitized portable Project Handoff (.cozyproj.json)"
+                          title="Save this project to a file to use on another PC"
+                          aria-label={`Export ${p.name} to file`}
                           onClick={() => hostBridge.exportProjectHandoff(p.id)}
                         >
                           <Download size={15} />
@@ -1644,14 +1671,23 @@ export function WorkspaceModals({
                         className={`accent-btn ${p.id === activeProject.id ? '' : 'secondary'}`}
                         onClick={() => onSelectProject(p.id)}
                       >
-                        {p.id === activeProject.id ? 'Active' : 'Switch'}
+                        {p.id === activeProject.id ? 'Current' : 'Open'}
                       </button>
                       {workspace.projects.length > 1 && (
                         <button
                           type="button"
                           className="frosted-more-btn"
-                          title="Delete project (local files stay untouched)"
-                          onClick={() => onDeleteProject(p.id)}
+                          title="Delete project (your files on disk are not touched)"
+                          aria-label={`Delete ${p.name}`}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Delete "${p.name}"? Its tasks and notes in CozyDo will be removed. Your files on disk are not touched.`
+                              )
+                            ) {
+                              onDeleteProject(p.id);
+                            }
+                          }}
                         >
                           <Trash2 size={14} />
                         </button>
@@ -1668,8 +1704,7 @@ export function WorkspaceModals({
             <div className="modal-stack">
               <div className="files-action-bar">
                 <p className="modal-hint" style={{ margin: 0 }}>
-                  Choose which 3D watercolor companions relax in your meadow. Click any animal in
-                  the 3D scene to pet it!
+                  Choose which animals live in your meadow. Click any animal to pet it!
                 </p>
                 {isNativeHost && (
                   <div className="row-btns">
@@ -1724,7 +1759,7 @@ export function WorkspaceModals({
                 })}
               </div>
 
-              <h3 className="subhead">Available 3D Companions ({packsCatalog.length})</h3>
+              <h3 className="subhead">Available Pets ({packsCatalog.length})</h3>
               <div className="packs-catalog-grid">
                 {packsCatalog.map((pk) => {
                   const activeSlot = Object.entries(workspace.equippedAnimals).find(
@@ -1856,10 +1891,10 @@ export function WorkspaceModals({
           {/* CALM ATTENTION SCHEDULE, DESK & WINDOWS SETTINGS VIEW */}
           {activeTab === 'settings' && (
             <div className="modal-stack settings-grid">
-              {/* 1. Calm Attention & Notification Schedule */}
+              {/* 1. Quiet Hours & Notifications */}
               <div className="setting-group">
                 <label>
-                  <BellOff size={14} /> Calm Attention & Notification Schedule
+                  <BellOff size={14} /> Quiet Hours & Notifications
                 </label>
                 <div className="weather-status-bar">
                   <span>
@@ -1901,7 +1936,7 @@ export function WorkspaceModals({
                         onUpdatePreferences({ quietHoursEnabled: e.target.checked })
                       }
                     />
-                    <span>Quiet Hours (batch notifications silently):</span>
+                    <span>Quiet Hours (hold back pop-ups silently):</span>
                   </label>
                   <input
                     type="time"
@@ -1921,13 +1956,13 @@ export function WorkspaceModals({
                 {batchedDigest.length > 0 && (
                   <div className="studio-subcard">
                     <div className="files-action-bar">
-                      <strong>Batched Quiet Digest ({batchedDigest.length})</strong>
+                      <strong>Held-back Notifications ({batchedDigest.length})</strong>
                       <button
                         type="button"
                         className="chrome-mini-pill subtle"
                         onClick={onClearBatchedDigest}
                       >
-                        Clear Digest
+                        Clear
                       </button>
                     </div>
                     <ul className="briefing-bullets">
@@ -1945,9 +1980,9 @@ export function WorkspaceModals({
                 <div className="segmented-row">
                   {(
                     [
-                      ['minimal', 'Calm Minimal'],
-                      ['balanced', 'Cozy Balanced'],
-                      ['studio', 'Full Studio'],
+                      ['minimal', 'Simple'],
+                      ['balanced', 'Standard'],
+                      ['studio', 'Everything'],
                     ] as Array<[VisualDensity, string]>
                   ).map(([dens, lbl]) => (
                     <button
@@ -1966,9 +2001,9 @@ export function WorkspaceModals({
                 <div className="segmented-row" style={{ marginTop: 4 }}>
                   {(
                     [
-                      ['dashboard', 'Startup: Last Project Desk'],
-                      ['restore-last', 'Startup: Prompt to Restore Last Workspace'],
-                      ['pure-meadow', 'Startup: Clean Pure Meadow'],
+                      ['dashboard', 'Startup: Last project desk'],
+                      ['restore-last', 'Startup: Ask to reopen last project apps'],
+                      ['pure-meadow', 'Startup: Hide cards'],
                     ] as Array<[StartupBehavior, string]>
                   ).map(([sb, lbl]) => (
                     <button
@@ -1993,8 +2028,8 @@ export function WorkspaceModals({
                     }
                   />
                   <span>
-                    Suggest recent files from <code>Downloads</code> inside Files & Cloud (opt-in,
-                    never moves files automatically)
+                    Suggest recent files from <code>Downloads</code> inside Files &amp; links
+                    (never moves files automatically)
                   </span>
                 </label>
               </div>

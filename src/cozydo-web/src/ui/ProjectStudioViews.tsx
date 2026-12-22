@@ -104,7 +104,7 @@ export function WorkspaceDnaAndRecipesView({
         {
           id: `mem-${Date.now().toString(36)}`,
           kind: 'work',
-          summary: `Saved workspace recipe "${created.name}" (${created.windows.length} window positions)`,
+          summary: `Saved app set "${created.name}" (${created.windows.length} window positions)`,
           timestamp: new Date().toISOString(),
         },
         ...p.memory,
@@ -115,7 +115,7 @@ export function WorkspaceDnaAndRecipesView({
     setRecipeUrlsText('');
     setDraftWindows([]);
     onClearCapturedWindows();
-    onShowToast(`Saved workspace recipe "${created.name}"`);
+    onShowToast(`Saved app set "${created.name}"`);
   };
 
   const addQuickTemplateRecipe = (presetName: string, icon: RecipeIconKind) => {
@@ -134,7 +134,7 @@ export function WorkspaceDnaAndRecipesView({
       ...p,
       recipes: [...p.recipes, created],
     }));
-    onShowToast(`Added "${presetName}" recipe to ${project.name}`);
+    onShowToast(`Added "${presetName}" app set to ${project.name}`);
   };
 
   return (
@@ -144,10 +144,10 @@ export function WorkspaceDnaAndRecipesView({
         <div className="chrome-controller-info">
           <div className="chrome-controller-head">
             <Layers size={16} />
-            <strong>{project.name} — Workspace & Window Snapshots</strong>
+            <strong>{project.name} — App sets &amp; Window Snapshots</strong>
           </div>
           <small className="modal-hint">
-            Open your project&apos;s apps, folders, and browser tabs together—and restore window
+            Open your project&apos;s apps, folders and browser tabs together, and restore window
             positions across your monitors in one click.
           </small>
         </div>
@@ -158,7 +158,7 @@ export function WorkspaceDnaAndRecipesView({
             className="accent-btn"
             onClick={() => hostBridge.launchProjectWorkspace(project.id, project.dna.defaultRecipeId)}
           >
-            <Play size={14} /> Open Full Workspace
+            <Play size={14} /> Open project apps
           </button>
           <button
             type="button"
@@ -175,7 +175,7 @@ export function WorkspaceDnaAndRecipesView({
       {activeDrafts.length > 0 && (
         <form className="studio-subcard" onSubmit={saveCapturedRecipe}>
           <div className="files-action-bar">
-            <strong>Pick Windows to Save into Recipe ({activeDrafts.filter((w) => w.enabled).length} selected)</strong>
+            <strong>Pick Windows to Save into App Set ({activeDrafts.filter((w) => w.enabled).length} selected)</strong>
             <button
               type="button"
               className="frosted-more-btn"
@@ -225,18 +225,18 @@ export function WorkspaceDnaAndRecipesView({
             </select>
             <input
               type="text"
-              placeholder="Recipe name (e.g. Coding Session, Shader Art, Testing)..."
+              placeholder="App set name (e.g. Coding, Art, Research)..."
               value={recipeName}
               onChange={(e) => setRecipeName(e.target.value)}
             />
             <button type="submit" className="accent-btn">
-              <Check size={14} /> Save Recipe
+              <Check size={14} /> Save app set
             </button>
           </div>
           <input
             type="text"
             className="setting-text-input"
-            placeholder="Optional extra URLs to open with this recipe (comma-separated https://...)..."
+            placeholder="Optional extra URLs to open with this app set (comma-separated https://...)..."
             value={recipeUrlsText}
             onChange={(e) => setRecipeUrlsText(e.target.value)}
           />
@@ -246,7 +246,7 @@ export function WorkspaceDnaAndRecipesView({
       {/* Workspace Recipes List + 1-Click Preset Starters */}
       <div className="files-action-bar">
         <h3 className="subhead" style={{ margin: 0 }}>
-          Workspace Recipes ({project.recipes.length})
+          App sets ({project.recipes.length})
         </h3>
         <div className="row-btns">
           <button
@@ -296,7 +296,7 @@ export function WorkspaceDnaAndRecipesView({
                 <p>
                   {rec.windows.length > 0
                     ? rec.windows.map((w) => w.appName).join(', ')
-                    : 'Opens configured Project DNA apps, root folder & Chrome session'}
+                    : 'Opens the apps, folder and Chrome tabs configured in Project setup'}
                 </p>
                 <div className="row-btns">
                   <button
@@ -321,7 +321,7 @@ export function WorkspaceDnaAndRecipesView({
                   <button
                     type="button"
                     className="frosted-more-btn"
-                    title="Delete recipe"
+                    title="Delete app set"
                     onClick={() =>
                       onUpdateProject((p) => ({
                         ...p,
@@ -338,8 +338,8 @@ export function WorkspaceDnaAndRecipesView({
         </div>
       )}
 
-      {/* Project DNA Configuration */}
-      <h3 className="subhead">Project DNA — Environment & Identity</h3>
+      {/* Project setup configuration */}
+      <h3 className="subhead">Project setup — Folder, Apps &amp; Status</h3>
       <div className="studio-subcard">
         <div className="setting-group two-col">
           <div>
@@ -358,7 +358,7 @@ export function WorkspaceDnaAndRecipesView({
             />
           </div>
           <div>
-            <label>Project Heartbeat (No Guilt)</label>
+            <label>Project Status</label>
             <select
               className="setting-text-input"
               value={project.dna.heartbeat}
@@ -605,8 +605,8 @@ export function ProjectInboxView({
   return (
     <div className="modal-stack">
       <p className="modal-hint">
-        Throw links, web clips, thoughts, or rough tasks into <strong>{project.name}</strong>&apos;s
-        Inbox without breaking flow—organize them whenever you&apos;re ready.
+        Save links, snippets or ideas here to sort into <strong>{project.name}</strong> whenever
+        you&apos;re ready.
       </p>
 
       <form className="modal-input-row" onSubmit={submitCapture}>
@@ -625,8 +625,7 @@ export function ProjectInboxView({
 
       {project.inbox.length === 0 ? (
         <p className="modal-hint">
-          Inbox is calm and clear. You can also right-click any webpage or selected text in Chrome
-          and choose <strong>Throw into CozyDo Project Inbox</strong>.
+          Your Inbox is empty. You can also right-click a page in Chrome to save it here.
         </p>
       ) : (
         <ul className="modal-list">
@@ -720,7 +719,7 @@ export function ProjectInboxView({
                 <button
                   type="button"
                   className="chrome-mini-pill subtle"
-                  title="Append to Field Notes"
+                  title="Add to Notes"
                   onClick={() => {
                     const line = item.url ? `${item.title} (${item.url})` : item.content || item.title;
                     onUpdateProject((p) => ({
@@ -728,7 +727,7 @@ export function ProjectInboxView({
                       notes: p.notes.trim() ? `${p.notes.trim()}\n${line}` : line,
                       inbox: p.inbox.filter((x) => x.id !== item.id),
                     }));
-                    onShowToast('Appended to Field Notes');
+                    onShowToast('Added to Notes');
                   }}
                 >
                   → Notes

@@ -5,6 +5,7 @@ import {
   AppsLauncherWidget,
   CalendarWidget,
   DeskQuickPickerPopover,
+  GettingStartedCard,
   GreetingHeader,
   ProjectPresenceCard,
   ProjectsWidget,
@@ -53,6 +54,13 @@ export function App() {
   const [activeTab, setActiveTab] = useState<SidebarTab>('home');
   const [widgetsHidden, setWidgetsHidden] = useState(false);
   const [showDeskPicker, setShowDeskPicker] = useState(false);
+  const [showGettingStarted, setShowGettingStarted] = useState(() => {
+    try {
+      return localStorage.getItem('cozydo.gettingStarted.dismissed') !== '1';
+    } catch {
+      return true;
+    }
+  });
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
   const [startWithWindows, setStartWithWindows] = useState(false);
   const [chromeStatus, setChromeStatus] = useState<ChromeBridgeStatusPayload>(DEFAULT_CHROME_STATUS);
@@ -319,6 +327,24 @@ export function App() {
     [commitWorkspace]
   );
 
+  const handleDismissGettingStarted = useCallback(() => {
+    setShowGettingStarted(false);
+    try {
+      localStorage.setItem('cozydo.gettingStarted.dismissed', '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleShowGettingStarted = useCallback(() => {
+    setShowGettingStarted(true);
+    try {
+      localStorage.removeItem('cozydo.gettingStarted.dismissed');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const visibleWidgets = workspace.preferences.visibleWidgets;
   const density = workspace.preferences.visualDensity;
   const showWidget = (id: string) => {
@@ -376,6 +402,8 @@ export function App() {
         <>
           <CozySidebar
             brandTitle={workspace.preferences.brandTitle}
+            activeProjectName={activeProject?.name ?? ''}
+            activeProjectColor={activeProject?.color ?? '#999'}
             activeTab={activeTab}
             onSelectTab={setActiveTab}
             widgetsHidden={widgetsHidden}
@@ -405,6 +433,14 @@ export function App() {
                   onOpenDeskPicker={() => setShowDeskPicker((v) => !v)}
                 />
 
+                {showGettingStarted && (
+                  <GettingStartedCard
+                    projectName={activeProject.name}
+                    onOpenProjects={() => setActiveTab('projects')}
+                    onDismiss={handleDismissGettingStarted}
+                  />
+                )}
+
                 {showDeskPicker && (
                   <DeskQuickPickerPopover
                     visibleWidgets={visibleWidgets}
@@ -416,6 +452,10 @@ export function App() {
                       handleUpdatePreferences({ visibleWidgets: next });
                     }}
                     onChangeDensity={(d) => handleUpdatePreferences({ visualDensity: d })}
+                    onShowGettingStarted={() => {
+                      handleShowGettingStarted();
+                      setShowDeskPicker(false);
+                    }}
                     onClose={() => setShowDeskPicker(false)}
                   />
                 )}
@@ -424,8 +464,8 @@ export function App() {
                 {scheduledPromptProject && (
                   <div className="frosted-chrome gentle-schedule-prompt">
                     <span>
-                      Ready to open <strong>{scheduledPromptProject.name}</strong>&apos;s full
-                      workspace?
+                      Time to work on <strong>{scheduledPromptProject.name}</strong>? Open its apps
+                      and files now.
                     </span>
                     <div className="row-btns">
                       <button
@@ -440,14 +480,14 @@ export function App() {
                           setScheduledPromptProject(null);
                         }}
                       >
-                        Open Workspace
+                        Open project apps
                       </button>
                       <button
                         type="button"
                         className="chrome-mini-pill subtle"
                         onClick={() => setScheduledPromptProject(null)}
                       >
-                        Not Now
+                        Not now
                       </button>
                     </div>
                   </div>
@@ -571,7 +611,7 @@ export function App() {
                           ...p.inbox,
                         ],
                       }));
-                      showCalmToast(`Tossed into "${activeProject.name}" Inbox`, true);
+                      showCalmToast(`Saved to "${activeProject.name}" Inbox`, true);
                     }}
                     onOpenInbox={() => setActiveTab('inbox')}
                   />
@@ -676,11 +716,8 @@ export function App() {
       {isDraggingOver && activeProject && (
         <div className="drop-overlay">
           <div className="drop-overlay-card frosted-chrome">
-            <h3>Link into &ldquo;{activeProject.name}&rdquo;</h3>
-            <p>
-              Drop local, cloud, or NAS files, folders, or URLs here — CozyDo saves a path
-              reference only and keeps your source files untouched.
-            </p>
+            <h3>Drop to add to &ldquo;{activeProject.name}&rdquo;</h3>
+            <p>CozyDo only saves a shortcut. Your files stay exactly where they are.</p>
           </div>
         </div>
       )}

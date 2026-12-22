@@ -4,31 +4,31 @@ CozyDo (*Cozee*) brings everything about your projects—local & cloud files, ap
 
 CozyDo is built around **five calm pillars**—and every feature is **optional and easy to pick**, so your desktop feels like a personal working desk rather than a noisy dashboard:
 1. **Gather** — Collect files, cloud docs, web clips, apps, and quick thoughts in one place.
-2. **Organize** — Structure everything around **Projects** (with Project DNA, tags, and annotations) instead of scattered folders and tabs.
-3. **Execute** — Always see one clear **Next Action**, plan with Checklists, Kanban, Milestones, and tasks with attached files/links.
+2. **Organize** — Structure everything around **Projects** (with Project setup, tags, and annotations) instead of scattered folders and tabs.
+3. **Execute** — Always see one clear **Next step**, plan with List, Board, Milestones, and tasks with attached files/links.
 4. **Restore** — Launch a project's apps, folders, Chrome window, and multi-monitor window arrangement in **one click**.
-5. **Protect Attention** — Set your own notification schedule, Quiet Hours, Focus Presence mode, and guilt-free Project Heartbeats.
+5. **Protect Attention** — Set your own notification schedule, Quiet Hours, Focus mode, and guilt-free Project status.
 
 ---
 
 ## 1. Customizing Your Personal Working Desk ("Pick What You Use")
 
-- **Customize Desk Button:** Click **Customize Desk** right next to your greeting on the primary monitor anytime to:
+- **Edit layout Button:** Click **Edit layout** right next to your greeting on the primary monitor anytime to:
   - Choose your **Visual Density**:
-    - **Calm Minimal:** Shows only your active Project Presence / Next Action bar, Weather, and Projects switcher over the wide-open 3D Watercolor Meadow.
+    - **Simple:** Shows only your current project, next step, and weather over the wide-open 3D Watercolor Meadow.
     - **Cozy Balanced *(Default)*:** Adds your Quick Notes stationery, Today's Tasks stationery, Apps launcher, and Monthly Calendar.
     - **Full Studio:** Also adds the inline **Project Inbox** quick-capture bar right on the desktop.
-  - **Toggle Individual Widgets:** Check or uncheck any card (`Project Presence & Next Action`, `Quick Notes`, `Today's Tasks`, `Quick Inbox`, `Weather`, `Pinned Apps`, `Calendar`, `Projects`).
-- **Pure Meadow Mode & Native Desktop Peek:**
-  - Click **Pure Meadow** in the bottom-left sidebar to hide all cards and enjoy the uninterrupted 3D meadow.
+  - **Toggle Individual Widgets:** Check or uncheck any card (`Current project & next step`, `Quick notes`, `Today's tasks`, `Inbox (quick save)`, `Weather`, `Pinned apps`, `Calendar`, `Project list`).
+- **Hide cards Mode & Native Desktop Peek:**
+  - Click **Hide cards** in the bottom-left sidebar to hide all cards and enjoy the uninterrupted 3D meadow.
   - Press **`Win + \`** anytime to temporarily peek at your original Windows desktop icons and wallpaper; press **`Win + \`** again to return.
 - **Multi-Monitor Panorama:** Your Windows Primary Display hosts your sidebar and chosen desk cards; all secondary monitors extend the continuous 3D watercolor meadow seamlessly across bezels (and support File Explorer drag-and-drop and petting 3D animals).
 
 ---
 
-## 2. Restore: Project DNA, 1-Click Workspace Launch & Window Recipes
+## 2. Restore: Project setup, 1-Click App Launch & App sets
 
-Open **Workspace** in the left sidebar (or click **Open Workspace** on your desktop Project Presence bar):
+Open **Project setup** in the left sidebar (or click **Open project apps** on your desktop bar):
 
 - **1-Click Project Launch:** Opens your project's Main Application, Secondary Applications, Root Folder, and attached Chrome Window together—and positions open windows back onto their saved monitors and coordinates.
 - **Capture Open Windows as a Recipe:**
@@ -36,15 +36,15 @@ Open **Workspace** in the left sidebar (or click **Open Workspace** on your desk
   2. Open **Workspace → Capture Open Windows**.
   3. Uncheck any unrelated windows, name the recipe (e.g., *Coding Session*, *Shader Art*, *Research*, *Client Meeting*), and click **Save Recipe**.
   4. Pick and launch any recipe straight from the desktop Presence bar!
-- **Project DNA:** Configure each project's identity and environment:
+- **Project setup:** Configure each project's identity and environment:
   - **Category & Desired Outcome** (North-Star Goal),
-  - **Project Heartbeat** (*Automatic*, *Moving forward*, *Needs gentle attention*, *Waiting on something*, *Paused intentionally*, *Resting quietly*, *Completed* — **zero shaming**; a paused project is never treated as a failure),
+  - **Project Status** (*Automatic*, *Moving forward*, *Needs gentle attention*, *Waiting on something*, *Paused intentionally*, *Resting quietly*, *Completed* — **zero shaming**; a paused project is never treated as a failure),
   - **Primary Local Root Folder** (automatically scanned in read-only mode to surface recently modified files),
   - **Main & Secondary Apps** (picked locally via `.exe` / `.lnk`),
   - **Chrome Browser Profile** (`Default`, `Profile 1`, etc.),
   - **Ambient Desk Mood** (*Warm Sunrise*, *Golden Afternoon*, *Calm Morning Mist*, *Cozy Twilight*),
   - **Optional Scheduled Prompt Time** (gently asks *"Ready to open [Project]'s full workspace?"* at your chosen time without forcefully hijacking focus).
-- **Startup Choice (`Calm & Desk` Settings):** Choose whether CozyDo opens to your **Last Project Desk**, **Prompts to Restore Your Last Workspace**, or starts on a **Clean Pure Meadow**.
+- **Startup Choice (`Settings`):** Choose whether CozyDo opens to your **Last project desk**, **Ask to reopen last project apps**, or starts with **Hide cards**.
 
 ---
 
@@ -73,35 +73,35 @@ Open **Workspace** in the left sidebar (or click **Open Workspace** on your desk
 
 ---
 
-## 4. Execute: Next Action, Kanban, Milestones & Resource-Linked Tasks
+## 4. Execute: Next step, Board, Milestones & Resource-Linked Tasks
 
 - **Today's Next Action:** Every active project answers *"What's the single next thing I should do?"* right on your desktop Presence bar—complete with clickable chips for any files or websites attached to that task.
-- **Plan & Tasks (`Checklist` · `Kanban Board` · `Goals & Milestones`):**
-  - Switch effortlessly between a clean **Checklist**, a 4-column **Kanban Board** (*To Do*, *In Progress*, *Waiting / Blocked*, *Completed*), and **Goals & Milestones**.
+- **Tasks (`List` · `Board` · `Milestones`):**
+  - Switch effortlessly between a clean **List**, a 4-column **Board** (*To Do*, *In Progress*, *Waiting / Blocked*, *Completed*), and **Milestones**.
   - Click **`📎 Details`** on any task to **attach project files and websites directly to that task**, add subtasks, set *Waiting On* blockers or task prerequisites, or configure daily/weekly recurring tasks.
   - Priorities use calm labels (*Focus Today*, *Normal*, *Someday*)—no aggressive red overdue counters.
 
 ---
 
-## 5. Project Memory, Universal Search & Secure Project Handoff
+## 5. History, Search & Export Project
 
 - **Project Memory & Decision Log (`Memory`):**
   - Instant ***"What was I working on?"*** briefing summarizing your last active session, completed tasks, key decisions, recent root-folder edits, unread links, and suggested next actions.
   - Record technical or creative decisions in the **Decision Log** so you always remember *why* a choice was made, alongside an automatic chronological activity timeline (plus rolling **Version History** inside **Notes**!).
-- **Universal Natural-Language Search (`Ctrl + K`):**
+- **Search (`Ctrl + K`):**
   - Search across all projects' files, recent root-folder edits, cloud docs, web clips, live/saved Chrome tabs, tasks, milestones, notes, inbox items, and decisions in one place.
   - Understands natural filters like `terrain shader last week`, `unread`, `#art`, `type:file`, `type:task`, `type:web`, and `type:decision`.
 - **Secure Portable Project Handoff (`Projects → Export / Import .cozyproj.json`):**
   - **Temporary Workspaces:** Check **Temp** when creating a project for short-lived tasks without permanent clutter.
-  - **Export Handoff (`.cozyproj.json`):** Packages notes, tasks, milestones, web references, clips, decisions, and workspace recipes while **automatically sanitizing personal local user paths** (`<PROJECT_ROOT>`) and stripping machine-specific binaries.
+  - **Export project (`.cozyproj.json`):** Packages notes, tasks, milestones, web references, clips, decisions, and app sets while **automatically sanitizing personal local user paths** (`<PROJECT_ROOT>`) and stripping machine-specific binaries.
   - **Verified Safe Import:** Importing a `.cozyproj.json` file displays a **Security Review** preview showing task/link counts and recommended app names—stripping external executable paths and non-HTTPS schemes so imported files can never execute untrusted programs.
 
 ---
 
-## 6. Protect Attention: Calm Schedule, Quiet Hours & Focus Presence
+## 6. Protect Attention: Quiet Hours & Focus mode
 
-- **Focus Presence Mode:** Click **Focus Presence** at the bottom-left of the sidebar to turn your desktop into a dedicated room for your current project—hiding unrelated projects and batching non-urgent notifications.
-- **Quiet Hours & Snooze (`Calm & Desk` Settings):**
+- **Focus mode:** Click **Focus mode** at the bottom-left of the sidebar to turn your desktop into a dedicated room for your current project—hiding unrelated projects and holding back non-urgent notifications.
+- **Quiet Hours & Snooze (`Settings`):**
   - Set global **Quiet Hours** (e.g., `20:00` to `08:30`), per-project notification windows (e.g., `09:00` to `18:00`), or 1-click **Snooze (`30m` / `2h`)**.
   - Notifications arriving outside your schedule are never lost—they collect quietly inside your **Batched Quiet Digest** until you choose to check them.
 
@@ -113,6 +113,6 @@ Open **Workspace** in the left sidebar (or click **Open Workspace** on your desk
 | :--- | :--- |
 | **`Win + D`** | Reveal your CozyDo 3D Meadow & Project Desk across all monitors |
 | **`Win + \`** | **Peek Native Windows Desktop** (toggle native wallpaper & desktop icons) |
-| **`Ctrl + K`** | Open **Universal Natural-Language Search** |
+| **`Ctrl + K`** | Open **Search** |
 | **`Ctrl + Shift + I`** | Open **Project Quick Inbox** |
 | **`Esc`** | Close active modal drawer or blur input back to your desktop |

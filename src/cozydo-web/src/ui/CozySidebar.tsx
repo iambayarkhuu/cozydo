@@ -15,10 +15,13 @@ import {
   Settings,
   ShieldCheck,
 } from 'lucide-react';
+import { PAGE_INFO } from './pageInfo';
 import type { SidebarTab } from '../types';
 
 interface CozySidebarProps {
   brandTitle: string;
+  activeProjectName: string;
+  activeProjectColor: string;
   activeTab: SidebarTab;
   onSelectTab: (tab: SidebarTab) => void;
   widgetsHidden: boolean;
@@ -34,6 +37,8 @@ interface CozySidebarProps {
 
 export function CozySidebar({
   brandTitle,
+  activeProjectName,
+  activeProjectColor,
   activeTab,
   onSelectTab,
   widgetsHidden,
@@ -46,24 +51,48 @@ export function CozySidebar({
   chromeConnected,
   onPeekDesktop,
 }: CozySidebarProps) {
-  const mainItems: Array<{
+  const projectItems: Array<{
     id: SidebarTab;
-    label: string;
     icon: React.ReactNode;
     liveDot?: boolean;
     badgeCount?: number;
   }> = [
-    { id: 'home', label: 'Home', icon: <Home size={15} /> },
-    { id: 'workspace', label: 'Workspace', icon: <Layers size={15} /> },
-    { id: 'inbox', label: 'Inbox', icon: <Inbox size={15} />, badgeCount: inboxCount },
-    { id: 'tasks', label: 'Plan & Tasks', icon: <CheckCircle2 size={15} /> },
-    { id: 'notes', label: 'Notes', icon: <FileText size={15} /> },
-    { id: 'files', label: 'Files & Cloud', icon: <FolderClosed size={15} /> },
-    { id: 'chrome', label: 'Chrome', icon: <Globe size={15} />, liveDot: chromeConnected },
-    { id: 'memory', label: 'Memory', icon: <Clock size={15} /> },
-    { id: 'projects', label: 'Projects', icon: <FolderKanban size={15} /> },
-    { id: 'animals', label: 'Animals', icon: <PawPrint size={15} /> },
+    { id: 'home', icon: <Home size={15} /> },
+    { id: 'tasks', icon: <CheckCircle2 size={15} /> },
+    { id: 'notes', icon: <FileText size={15} /> },
+    { id: 'inbox', icon: <Inbox size={15} />, badgeCount: inboxCount },
+    { id: 'files', icon: <FolderClosed size={15} /> },
+    { id: 'chrome', icon: <Globe size={15} />, liveDot: chromeConnected },
+    { id: 'memory', icon: <Clock size={15} /> },
+    { id: 'workspace', icon: <Layers size={15} /> },
   ];
+
+  const globalItems: Array<{
+    id: SidebarTab;
+    icon: React.ReactNode;
+    badgeCount?: number;
+    badgeTitle?: string;
+    extraTitle?: string;
+  }> = [
+    { id: 'projects', icon: <FolderKanban size={15} /> },
+    {
+      id: 'search',
+      icon: <Search size={15} />,
+      extraTitle: ' (Ctrl+K)',
+    },
+    { id: 'animals', icon: <PawPrint size={15} /> },
+    {
+      id: 'settings',
+      icon: <Settings size={15} />,
+      badgeCount: batchedDigestCount,
+      badgeTitle: 'Notifications held back during quiet hours',
+    },
+  ];
+
+  const handleNav = (tab: SidebarTab) => {
+    if (widgetsHidden) onToggleWidgetsHidden();
+    onSelectTab(tab);
+  };
 
   return (
     <nav
@@ -95,85 +124,101 @@ export function CozySidebar({
         <span className="brand-name">{brandTitle || 'Cozee'}</span>
       </div>
 
-      {/* Primary Section Links */}
-      <div className="sidebar-nav-group sidebar-scroll-nav">
-        {mainItems.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === item.id && !widgetsHidden ? 'is-active' : ''}`}
-            onClick={() => {
-              if (widgetsHidden) onToggleWidgetsHidden();
-              onSelectTab(item.id);
-            }}
-          >
-            <span className="nav-icon">{item.icon}</span>
-            <span>{item.label}</span>
-            {item.liveDot && (
-              <span className="sidebar-live-dot" title="Chrome extension connected" />
-            )}
-            {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
-              <span className="sidebar-calm-badge">{item.badgeCount}</span>
-            )}
-          </button>
-        ))}
-      </div>
+      {/* Current Project Switcher */}
+      <button
+        type="button"
+        className="sidebar-project-switch"
+        onClick={() => handleNav('projects')}
+        title="Switch project or create a new one"
+      >
+        <span
+          className="sidebar-project-dot"
+          style={{ backgroundColor: activeProjectColor }}
+          aria-hidden="true"
+        />
+        <span className="sidebar-project-meta">
+          <span className="sidebar-project-caption">Current project</span>
+          <span className="sidebar-project-name">{activeProjectName || 'None'}</span>
+        </span>
+        <span className="sidebar-project-change">Change</span>
+      </button>
 
-      <div className="sidebar-divider" />
+      {/* Scrollable Navigation Sections */}
+      <div className="sidebar-scroll-nav">
+        <div className="sidebar-section-label">This project</div>
+        <div className="sidebar-nav-group">
+          {projectItems.map((item) => {
+            const info = PAGE_INFO[item.id];
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`sidebar-nav-btn ${activeTab === item.id && !widgetsHidden ? 'is-active' : ''}`}
+                title={info.description || 'Your desk overview'}
+                onClick={() => handleNav(item.id)}
+              >
+                <span className="nav-icon">{item.icon}</span>
+                <span>{info.label}</span>
+                {item.liveDot && (
+                  <span className="sidebar-live-dot" title="Chrome extension connected" />
+                )}
+                {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
+                  <span className="sidebar-calm-badge">{item.badgeCount}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Utility Links */}
-      <div className="sidebar-nav-group">
-        <button
-          type="button"
-          className={`sidebar-nav-btn ${activeTab === 'search' ? 'is-active' : ''}`}
-          onClick={() => onSelectTab('search')}
-          title="Universal search across files, web clips, tabs, notes, tasks & decisions (Ctrl+K)"
-        >
-          <span className="nav-icon">
-            <Search size={15} />
-          </span>
-          <span>Search</span>
-        </button>
+        <div className="sidebar-divider" />
 
-        <button
-          type="button"
-          className={`sidebar-nav-btn ${activeTab === 'settings' ? 'is-active' : ''}`}
-          onClick={() => onSelectTab('settings')}
-        >
-          <span className="nav-icon">
-            <Settings size={15} />
-          </span>
-          <span>Calm & Desk</span>
-          {batchedDigestCount > 0 && (
-            <span className="sidebar-calm-badge" title="Batched quiet notifications">
-              {batchedDigestCount}
-            </span>
-          )}
-        </button>
+        <div className="sidebar-section-label">Everything</div>
+        <div className="sidebar-nav-group">
+          {globalItems.map((item) => {
+            const info = PAGE_INFO[item.id];
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`sidebar-nav-btn ${activeTab === item.id && !widgetsHidden ? 'is-active' : ''}`}
+                title={`${info.description}${item.extraTitle ?? ''}`}
+                onClick={() => handleNav(item.id)}
+              >
+                <span className="nav-icon">{item.icon}</span>
+                <span>{info.label}</span>
+                {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
+                  <span className="sidebar-calm-badge" title={item.badgeTitle}>
+                    {item.badgeCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="sidebar-spacer" />
 
-      {/* Bottom Calm Attention & Meadow Controls */}
+      {/* Bottom Focus & Meadow Controls */}
       <div className="sidebar-footer">
         <button
           type="button"
           className={`sidebar-subtle-btn ${focusPresenceMode ? 'presence-active' : ''}`}
           onClick={onToggleFocusPresence}
-          title="Project Presence: hide unrelated projects and batch non-urgent notifications"
+          title="Show only the current project and hold back non-urgent pop-ups"
         >
           <ShieldCheck size={14} />
-          <span>{focusPresenceMode ? 'Presence On ✓' : 'Focus Presence'}</span>
+          <span>{focusPresenceMode ? 'Focus mode: on' : 'Focus mode'}</span>
         </button>
 
         <button
           type="button"
           className="sidebar-subtle-btn"
           onClick={onToggleWidgetsHidden}
-          title={widgetsHidden ? 'Show desk cards' : 'Hide cards to admire the 3D meadow'}
+          title={widgetsHidden ? 'Show the cards on your desk' : 'Hide the cards to enjoy the 3D meadow'}
         >
           {widgetsHidden ? <Eye size={14} /> : <EyeOff size={14} />}
-          <span>{widgetsHidden ? 'Show Desk' : 'Pure Meadow'}</span>
+          <span>{widgetsHidden ? 'Show cards' : 'Hide cards'}</span>
         </button>
 
         {isNativeHost && (
@@ -181,9 +226,9 @@ export function CozySidebar({
             type="button"
             className="sidebar-subtle-btn"
             onClick={onPeekDesktop}
-            title="Temporarily reveal native Windows desktop icons (Win+\)"
+            title="Temporarily hide CozyDo to see your normal desktop icons (Win+\)"
           >
-            <span>Peek Desktop (Win+\)</span>
+            <span>Show Windows desktop</span>
           </button>
         )}
       </div>
