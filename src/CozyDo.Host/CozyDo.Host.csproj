@@ -11,7 +11,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>CozyDo</AssemblyName>
     <RootNamespace>CozyDo.Host</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>CozyDo</Product>
     <Company>CozyDo</Company>
     <Description>Real 3D Watercolor Meadow Desktop Workspace for Windows 11</Description>

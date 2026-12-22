@@ -4,27 +4,50 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Cloud,
   CloudRain,
   CloudSnow,
   CloudSun,
+  Compass,
   Folder,
   Globe,
+  Inbox,
   LayoutGrid,
   MapPin,
   MoreHorizontal,
   NotebookPen,
+  Paperclip,
+  Play,
   Plus,
   RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
   Sun,
   X,
   Zap,
 } from 'lucide-react';
 import { hostBridge } from '../bridge/hostBridge';
+import {
+  formatRelativeTime,
+  resolveNextAction,
+  resolveProjectHeartbeat,
+} from '../services/projectIntelligence';
 import type { WeatherSnapshot } from '../services/weatherService';
-import type { MeadowProject, PinnedAppItem, SidebarTab } from '../types';
+import type {
+  MeadowProject,
+  PinnedAppItem,
+  SidebarTab,
+  VisualDensity,
+} from '../types';
 
-export function GreetingHeader({ subtitle }: { subtitle: string }) {
+export function GreetingHeader({
+  subtitle,
+  onOpenDeskPicker,
+}: {
+  subtitle: string;
+  onOpenDeskPicker: () => void;
+}) {
   const greeting = useMemo(() => {
     const h = new Date().getHours();
     if (h < 12) return 'Good morning!';
@@ -36,8 +59,7 @@ export function GreetingHeader({ subtitle }: { subtitle: string }) {
     <div className="greeting-header">
       <div className="greeting-title-row">
         <h1>{greeting}</h1>
-        {/* Hand-drawn warm sun doodle */}
-        <svg className="greeting-sun-svg" width="38" height="38" viewBox="0 0 40 40" fill="none">
+        <svg className="greeting-sun-svg" width="36" height="36" viewBox="0 0 40 40" fill="none">
           <circle cx="20" cy="20" r="8" stroke="#ffd573" strokeWidth="2.2" />
           <path
             d="M20 5V8.5M20 31.5V35M5 20H8.5M31.5 20H35M9.4 9.4L12 12M28 28L30.6 30.6M30.6 9.4L28 12M12 28L9.4 30.6"
@@ -46,9 +68,299 @@ export function GreetingHeader({ subtitle }: { subtitle: string }) {
             strokeLinecap="round"
           />
         </svg>
+        <button
+          type="button"
+          className="desk-customize-pill frosted-chrome"
+          onClick={onOpenDeskPicker}
+          title="Pick which widgets appear on your desk and adjust visual density"
+        >
+          <SlidersHorizontal size={13} />
+          <span>Customize Desk</span>
+        </button>
       </div>
       <p className="greeting-subtitle">{subtitle || 'Have a productive and cozy day ♡'}</p>
     </div>
+  );
+}
+
+export function DeskQuickPickerPopover({
+  visibleWidgets,
+  visualDensity,
+  onToggleWidget,
+  onChangeDensity,
+  onClose,
+}: {
+  visibleWidgets: string[];
+  visualDensity: VisualDensity;
+  onToggleWidget: (widgetId: string) => void;
+  onChangeDensity: (density: VisualDensity) => void;
+  onClose: () => void;
+}) {
+  const widgetOptions: Array<{ id: string; label: string }> = [
+    { id: 'focus-bar', label: 'Project Presence & Next Action' },
+    { id: 'notes', label: 'Quick Notes Stationery' },
+    { id: 'tasks', label: "Today's Tasks Stationery" },
+    { id: 'inbox', label: 'Quick Inbox Capture Card' },
+    { id: 'weather', label: 'Weather Pill' },
+    { id: 'apps', label: 'Pinned Apps Launcher' },
+    { id: 'calendar', label: 'Monthly Calendar' },
+    { id: 'projects', label: 'Projects & Chrome Switcher' },
+  ];
+
+  return (
+    <div className="desk-picker-popover frosted-chrome">
+      <div className="frosted-card-header">
+        <div className="frosted-title">
+          <SlidersHorizontal size={14} />
+          <span>Pick Your Working Desk</span>
+        </div>
+        <button type="button" className="frosted-more-btn" onClick={onClose}>
+          <X size={15} />
+        </button>
+      </div>
+
+      <div className="desk-density-row">
+        {(['minimal', 'balanced', 'studio'] as VisualDensity[]).map((d) => (
+          <button
+            key={d}
+            type="button"
+            className={`seg-btn ${visualDensity === d ? 'active' : ''}`}
+            onClick={() => onChangeDensity(d)}
+          >
+            {d === 'minimal' ? 'Calm Minimal' : d === 'balanced' ? 'Cozy Balanced' : 'Full Studio'}
+          </button>
+        ))}
+      </div>
+
+      <div className="desk-widget-checks">
+        {widgetOptions.map((w) => {
+          const active = visibleWidgets.includes(w.id);
+          return (
+            <label key={w.id} className="desk-check-item">
+              <input
+                type="checkbox"
+                checked={active}
+                onChange={() => onToggleWidget(w.id)}
+              />
+              <span>{w.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function ProjectPresenceCard({
+  project,
+  onLaunchWorkspace,
+  onCompleteNextAction,
+  onSetNextActionText,
+  onOpenTab,
+}: {
+  project: MeadowProject;
+  onLaunchWorkspace: (recipeId?: string | null) => void;
+  onCompleteNextAction: (taskId: string) => void;
+  onSetNextActionText: (text: string) => void;
+  onOpenTab: (tab: SidebarTab) => void;
+}) {
+  const [quickNext, setQuickNext] = useState('');
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string>('');
+  const heartbeat = useMemo(() => resolveProjectHeartbeat(project), [project]);
+  const nextAction = useMemo(() => resolveNextAction(project), [project]);
+  const lastMemory = project.memory?.[0];
+
+  const attachedResources = useMemo(() => {
+    if (!nextAction?.attachedIds?.length) return [];
+    const items: Array<{ id: string; label: string; target: string }> = [];
+    for (const aid of nextAction.attachedIds) {
+      const f = project.fileRefs.find((r) => r.id === aid);
+      if (f) items.push({ id: f.id, label: f.name, target: f.path });
+      const l = project.links.find((r) => r.id === aid);
+      if (l) items.push({ id: l.id, label: l.title, target: l.url });
+    }
+    return items;
+  }, [nextAction, project.fileRefs, project.links]);
+
+  return (
+    <section className="frosted-chrome presence-desk-card">
+      <div className="presence-top-row">
+        <div className="presence-identity">
+          <span className="presence-color-orb" style={{ backgroundColor: project.color }} />
+          <div>
+            <div className="presence-name-row">
+              <strong>{project.name}</strong>
+              {project.dna.isTemporary && <span className="pack-tag">Temp Desk</span>}
+              <button
+                type="button"
+                className={`heartbeat-pill tone-${heartbeat.tone}`}
+                onClick={() => onOpenTab('workspace')}
+                title={`${heartbeat.description} (Click to configure Project DNA)`}
+              >
+                <span className="hb-dot" />
+                {heartbeat.label}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="previously-summary-btn"
+              onClick={() => onOpenTab('memory')}
+              title="Open Project Memory & 'What was I working on?' summary"
+            >
+              <Clock size={11} />
+              <span>
+                {lastMemory
+                  ? `Previously (${formatRelativeTime(lastMemory.timestamp)}): ${lastMemory.summary}`
+                  : `${project.dna.category}${project.dna.goal ? ` · ${project.dna.goal}` : ''}`}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div className="presence-launch-group">
+          {project.recipes.length > 0 && (
+            <select
+              className="recipe-mini-select"
+              value={selectedRecipeId}
+              onChange={(e) => setSelectedRecipeId(e.target.value)}
+              aria-label="Choose Workspace Recipe"
+            >
+              <option value="">Default Workspace</option>
+              {project.recipes.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            className="accent-btn launch-ws-btn"
+            onClick={() => onLaunchWorkspace(selectedRecipeId || project.dna.defaultRecipeId)}
+            title="Open project apps, folders, Chrome tabs, and restore window arrangement"
+          >
+            <Play size={13} />
+            <span>Open Workspace</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Next Action Bar ("What's the single next thing I should do?") */}
+      <div className="next-action-bar">
+        <span className="next-action-tag">
+          <Compass size={12} /> Next Action
+        </span>
+
+        {nextAction ? (
+          <div className="next-action-active">
+            <button
+              type="button"
+              className="circle-check-row"
+              onClick={() => onCompleteNextAction(nextAction.id)}
+              title="Complete Next Action and advance"
+            >
+              <span className="circle-box" />
+              <span className="next-action-text">{nextAction.text}</span>
+            </button>
+
+            {attachedResources.map((res) => (
+              <button
+                key={res.id}
+                type="button"
+                className="attached-res-chip"
+                onClick={() => hostBridge.openTarget(res.target)}
+                title={`Open attached resource: ${res.target}`}
+              >
+                <Paperclip size={10} />
+                <span>{res.label}</span>
+              </button>
+            ))}
+
+            <button
+              type="button"
+              className="frosted-more-btn"
+              onClick={() => onOpenTab('tasks')}
+              title="Change Next Action or attach files/links"
+            >
+              <Sparkles size={13} />
+            </button>
+          </div>
+        ) : (
+          <form
+            className="next-action-empty-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!quickNext.trim()) return;
+              onSetNextActionText(quickNext.trim());
+              setQuickNext('');
+            }}
+          >
+            <input
+              type="text"
+              placeholder={`What's the next single step for ${project.name}?`}
+              value={quickNext}
+              onChange={(e) => setQuickNext(e.target.value)}
+            />
+            <button type="submit" className="chrome-mini-pill">
+              Set
+            </button>
+          </form>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function QuickInboxDeskCard({
+  project,
+  onQuickCapture,
+  onOpenInbox,
+}: {
+  project: MeadowProject;
+  onQuickCapture: (text: string) => void;
+  onOpenInbox: () => void;
+}) {
+  const [captureText, setCaptureText] = useState('');
+
+  return (
+    <section className="frosted-chrome quick-inbox-card">
+      <div className="frosted-card-header" style={{ marginBottom: 7 }}>
+        <div className="frosted-title">
+          <Inbox size={14} />
+          <span>{project.name} Inbox</span>
+          {project.inbox.length > 0 && (
+            <span className="pack-tag">{project.inbox.length} unsorted</span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="frosted-more-btn"
+          onClick={onOpenInbox}
+          title="Triage Project Inbox"
+        >
+          <MoreHorizontal size={15} />
+        </button>
+      </div>
+      <form
+        className="modal-input-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!captureText.trim()) return;
+          onQuickCapture(captureText.trim());
+          setCaptureText('');
+        }}
+      >
+        <input
+          type="text"
+          placeholder="Toss a quick link, idea, or note into Inbox (decide where it goes later)..."
+          value={captureText}
+          onChange={(e) => setCaptureText(e.target.value)}
+        />
+        <button type="submit" className="chrome-mini-pill">
+          <Plus size={13} /> Toss
+        </button>
+      </form>
+    </section>
   );
 }
 
@@ -95,7 +407,7 @@ export function QuickNotesCard({
           type="button"
           className="card-more-btn"
           onClick={onExpandNotes}
-          title={`Open full ${project.name} notes`}
+          title={`Open full ${project.name} notes & version history`}
         >
           <MoreHorizontal size={16} />
         </button>
@@ -117,7 +429,9 @@ export function QuickNotesCard({
           title="Click to edit notes directly"
         >
           {lines.length === 0 ? (
-            <p className="empty-stationery">Click here to jot down cozy notes for {project.name}...</p>
+            <p className="empty-stationery">
+              Click here to jot down cozy notes for {project.name}...
+            </p>
           ) : (
             lines.slice(0, 4).map((line, idx) => (
               <div key={idx} className={`note-line ${idx === 0 ? 'brush-highlighted' : ''}`}>
@@ -140,12 +454,44 @@ export function QuickNotesCard({
         </button>
       </form>
 
-      {/* Hand-painted corner white clover botanical flourish */}
-      <svg className="clover-corner-art" width="68" height="68" viewBox="0 0 68 68" fill="none" aria-hidden="true">
-        <path d="M48 66C48 52 50 40 53 28" stroke="#5f893d" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M35 66C37 56 39 48 37 39" stroke="#6f9949" strokeWidth="1.9" strokeLinecap="round" />
-        <ellipse cx="42" cy="56" rx="7" ry="4" transform="rotate(-28 42 56)" fill="#6f9c47" opacity="0.85" />
-        <ellipse cx="56" cy="52" rx="7" ry="4.2" transform="rotate(24 56 52)" fill="#588336" opacity="0.85" />
+      <svg
+        className="clover-corner-art"
+        width="68"
+        height="68"
+        viewBox="0 0 68 68"
+        fill="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M48 66C48 52 50 40 53 28"
+          stroke="#5f893d"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M35 66C37 56 39 48 37 39"
+          stroke="#6f9949"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+        />
+        <ellipse
+          cx="42"
+          cy="56"
+          rx="7"
+          ry="4"
+          transform="rotate(-28 42 56)"
+          fill="#6f9c47"
+          opacity="0.85"
+        />
+        <ellipse
+          cx="56"
+          cy="52"
+          rx="7"
+          ry="4.2"
+          transform="rotate(24 56 52)"
+          fill="#588336"
+          opacity="0.85"
+        />
         <circle cx="53" cy="24" r="7.5" fill="#fffdf6" stroke="#d5ceb8" strokeWidth="1" />
         <circle cx="51" cy="22" r="2" fill="#e7e3ce" />
         <circle cx="56" cy="25" r="2" fill="#e7e3ce" />
@@ -197,7 +543,7 @@ export function TodaysTasksCard({
             type="button"
             className="card-more-btn"
             onClick={onExpandTasks}
-            title="Expand tasks view"
+            title="Open Kanban board, milestones & task attachments"
           >
             <MoreHorizontal size={15} />
           </button>
@@ -216,6 +562,20 @@ export function TodaysTasksCard({
                 {t.done && <Check size={11} strokeWidth={3} />}
               </span>
               <span className="task-str">{t.text}</span>
+              {!t.done && t.isNextAction && (
+                <span className="task-calm-chip focus">Next</span>
+              )}
+              {!t.done && t.status === 'waiting' && (
+                <span className="task-calm-chip waiting">Waiting</span>
+              )}
+              {Boolean(t.attachedIds?.length) && (
+                <span
+                  className="task-calm-chip"
+                  title={`${t.attachedIds!.length} attached resource(s)`}
+                >
+                  <Paperclip size={9} /> {t.attachedIds!.length}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -397,7 +757,6 @@ export function CalendarWidget() {
 
   const cells = useMemo(() => {
     const firstDayJs = new Date(viewYear, viewMonth, 1).getDay();
-    // Monday-first grid matching the mockup (Mon..Sun)
     const leading = (firstDayJs + 6) % 7;
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
@@ -434,10 +793,20 @@ export function CalendarWidget() {
           <span>{monthLabel}</span>
         </div>
         <div className="frosted-actions">
-          <button type="button" className="frosted-more-btn" onClick={() => stepMonth(-1)} aria-label="Previous month">
+          <button
+            type="button"
+            className="frosted-more-btn"
+            onClick={() => stepMonth(-1)}
+            aria-label="Previous month"
+          >
             <ChevronLeft size={15} />
           </button>
-          <button type="button" className="frosted-more-btn" onClick={() => stepMonth(1)} aria-label="Next month">
+          <button
+            type="button"
+            className="frosted-more-btn"
+            onClick={() => stepMonth(1)}
+            aria-label="Next month"
+          >
             <ChevronRight size={15} />
           </button>
         </div>
@@ -466,17 +835,25 @@ export function CalendarWidget() {
 export function ProjectsWidget({
   projects,
   activeProjectId,
+  focusPresenceMode,
   isNativeHost,
   onSelectProject,
+  onToggleFocusPresence,
   onManageProjects,
 }: {
   projects: MeadowProject[];
   activeProjectId: string;
+  focusPresenceMode: boolean;
   isNativeHost: boolean;
   onSelectProject: (id: string) => void;
+  onToggleFocusPresence: () => void;
   onManageProjects: (tab: SidebarTab) => void;
 }) {
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0];
+  const visibleProjects = focusPresenceMode
+    ? projects.filter((p) => p.id === activeProject?.id)
+    : projects;
+
   const cs = activeProject?.chromeSession;
   const isLiveOpen = typeof cs?.liveWindowId === 'number';
   const savedTabCount = cs?.tabs?.length ?? 0;
@@ -487,22 +864,35 @@ export function ProjectsWidget({
       <div className="frosted-card-header">
         <div className="frosted-title">
           <Folder size={15} className="accent-folder-ico" />
-          <span>Projects</span>
+          <span>{focusPresenceMode ? 'Focused Project' : 'Projects'}</span>
         </div>
-        <button
-          type="button"
-          className="frosted-more-btn"
-          onClick={() => onManageProjects('projects')}
-          title="Manage all projects"
-        >
-          <MoreHorizontal size={15} />
-        </button>
+        <div className="frosted-actions">
+          {focusPresenceMode && projects.length > 1 && (
+            <button
+              type="button"
+              className="chrome-mini-pill subtle"
+              onClick={onToggleFocusPresence}
+              title="Exit Project Presence to see all projects"
+            >
+              Show All
+            </button>
+          )}
+          <button
+            type="button"
+            className="frosted-more-btn"
+            onClick={() => onManageProjects('projects')}
+            title="Manage projects, temporary desks & portable handoff"
+          >
+            <MoreHorizontal size={15} />
+          </button>
+        </div>
       </div>
 
       <ul className="projects-mini-list">
-        {projects.map((p) => {
+        {visibleProjects.map((p) => {
           const isActive = p.id === activeProjectId;
           const projLiveChrome = typeof p.chromeSession?.liveWindowId === 'number';
+          const hb = resolveProjectHeartbeat(p);
           return (
             <li key={p.id}>
               <button
@@ -513,12 +903,13 @@ export function ProjectsWidget({
                 <span className="proj-left">
                   <Folder size={15} style={{ color: p.color }} fill={p.color} />
                   <span className="proj-name">{p.name}</span>
+                  {p.dna?.isTemporary && <span className="temp-mini-tag">Temp</span>}
                   {isActive && <span className="proj-active-dot" />}
                   {projLiveChrome && (
                     <span className="proj-chrome-live-dot" title="Chrome window open" />
                   )}
                 </span>
-                <ChevronRight size={14} className="proj-arrow" />
+                <span className={`mini-hb-dot tone-${hb.tone}`} title={hb.label} />
               </button>
             </li>
           );

@@ -20,8 +20,10 @@ internal static class Win32Interop
     public const int WM_DWMCOLORIZATIONCOLORCHANGED = 0x0320;
 
     public const int SC_MINIMIZE = 0xF020;
+    public const int SW_MAXIMIZE = 3;
     public const int SW_RESTORE = 9;
     public const uint ASFW_ANY = 0xFFFFFFFF;
+    public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     public const int STD_INPUT_HANDLE = -10;
     public const int STD_OUTPUT_HANDLE = -11;
 
@@ -146,11 +148,46 @@ internal static class Win32Interop
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern IntPtr GetStdHandle(int nStdHandle);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool CloseHandle(IntPtr hObject);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool QueryFullProcessImageNameW(
+        IntPtr hProcess,
+        uint dwFlags,
+        StringBuilder lpExeName,
+        ref int lpdwSize);
+
+    public static string? TryGetProcessExecutablePath(uint processId)
+    {
+        if (processId == 0) return null;
+        IntPtr hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+        if (hProc == IntPtr.Zero) return null;
+        try
+        {
+            var sb = new StringBuilder(1024);
+            int size = sb.Capacity;
+            return QueryFullProcessImageNameW(hProc, 0, sb, ref size) && size > 0
+                ? sb.ToString(0, size)
+                : null;
+        }
+        finally
+        {
+            _ = CloseHandle(hProc);
+        }
+    }
+
     [DllImport("user32.dll")]
     public static extern bool IsWindowVisible(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     public static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsZoomed(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);

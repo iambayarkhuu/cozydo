@@ -1,270 +1,118 @@
-# CozyDo User Guide
+# CozyDo User Guide — Your Calm, Project-Centric Windows Desktop
 
-Welcome to **CozyDo** (*Cozee*)—your calm, watercolor 3D meadow workspace living right on your Windows 11 desktop.
+CozyDo (*Cozee*) brings everything about your projects—local & cloud files, applications, browser sessions, plans, and project memory—directly onto your **Windows 11 desktop surface** (`Win + D`), across all connected monitors, without replacing `explorer.exe` or overwhelming your attention.
 
----
-
-## 1. Navigating Your Desktop Meadow
-
-- **Reveal Your Meadow (`Win + D`):** Whenever you minimize your apps or press `Win + D`, your 3D Watercolor Meadow is waiting underneath.
-- **Peek at Native Windows Desktop (`Win + \`):** Need to grab an old shortcut off your original Windows desktop? Press **`Win + \`** (or click **Peek Desktop** at the bottom of the left sidebar / System Tray icon). Press **`Win + \`** again to return to your meadow.
-- **Pure Meadow Mode:** Click **Pure Meadow** at the bottom of the left sidebar to temporarily tuck all floating cards out of sight and enjoy the uninterrupted sunrise view.
-- **Multi-Monitor Setup:** Your **Windows Primary Display** holds your sidebar and productivity cards. Any additional monitors automatically extend the continuous 3D watercolor meadow across your desk—and you can still click animals to pet them or drop files onto any screen!
+CozyDo is built around **five calm pillars**—and every feature is **optional and easy to pick**, so your desktop feels like a personal working desk rather than a noisy dashboard:
+1. **Gather** — Collect files, cloud docs, web clips, apps, and quick thoughts in one place.
+2. **Organize** — Structure everything around **Projects** (with Project DNA, tags, and annotations) instead of scattered folders and tabs.
+3. **Execute** — Always see one clear **Next Action**, plan with Checklists, Kanban, Milestones, and tasks with attached files/links.
+4. **Restore** — Launch a project's apps, folders, Chrome window, and multi-monitor window arrangement in **one click**.
+5. **Protect Attention** — Set your own notification schedule, Quiet Hours, Focus Presence mode, and guilt-free Project Heartbeats.
 
 ---
 
-## 2. Dashboard Widgets
+## 1. Customizing Your Personal Working Desk ("Pick What You Use")
 
-### Quick Notes & Today's Tasks
-- Both stationery cards are scoped to your **currently selected Project** (shown in the bottom-right **Projects** card).
-- **Quick Notes:** Click any note line to edit full multi-line text directly in place, or type into `Add a new note...` at the bottom to append a quick thought. Your top headline note gets a warm watercolor highlighter wash automatically! Click `•••` (or **Notes** in the sidebar) for a larger editor.
-- **Today's Tasks:** Type a task and press `Enter` (or `+`) to add it; click any circle to check it off.
-
-### Projects & Non-Destructive File Linking
-- Switch between projects (*Honey Hill*, *Portfolio*, *Personal*, or create new colored folders via **Projects**) in the bottom-right **Projects** card.
-- **Drag-and-Drop from File Explorer:** Drag **any local file, folder, or browser URL** onto **any monitor**. CozyDo saves **only a path reference** (`Link` mode)—your source files are never moved, copied, or altered, and one file can belong to multiple projects!
-- Open **Files** in the left sidebar anytime to open linked items in their default Windows apps, reveal them in File Explorer, or unlink references.
-
-### Chrome Window & Live Tabs Integration
-- **One-Time Extension Setup:** Open **Chrome** in CozyDo's left sidebar, click **1. Open Extension Folder** and **2. Copy `chrome://extensions`**, paste `chrome://extensions` into Chrome, enable **Developer mode** (top-right), click **Load unpacked**, and select CozyDo's `chrome-extension` folder.
-- **Attach & Control Windows:** Attach any open Chrome window from CozyDo's **Chrome** tab or directly from the **CozyDo icon in Chrome's toolbar**!
-- **Auto-Sync & Manual Tab Saving:** Toggle *Auto-save opened tabs* so every webpage opened in that window saves to your project automatically, or save individual tabs/links manually via the Chrome popup or **right-clicking any webpage/link → Save Tab / Link to CozyDo**.
-- **Glitch-Free `Ctrl+Shift+T` Reopen:** Close an attached Chrome window anytime—clicking **Reopen** in CozyDo (on the bottom-right **Projects** card or inside the **Chrome** tab) restores your exact window, tabs, pinned state, tab groups, and per-tab back/forward history without duplicating windows.
-
-### Apps Quick Launcher
-- Click any icon in the **Apps** card to launch it immediately via Windows.
-- **Pinning Your Own Apps:** Click `+` on the **Apps** header to pick any `.exe` or `.lnk` shortcut (or drag an `.exe`/`.lnk` file directly onto the **Apps** card!). CozyDo automatically extracts its real Windows icon. Click `•••` to toggle unpin (`×`) badges.
-
-### Weather & Calendar
-- **Weather:** Automatically detects your city offline from your Windows timezone (VPN-proof and zero location permission prompts!) and fetches current conditions via Open-Meteo (cached every 30 minutes). To pin a specific city anywhere in the world, click `•••` on the Weather pill (or open **Settings → Weather Location**).
-- **Calendar:** Browse months with `<` and `>`; today's date is highlighted automatically using your Windows 11 Accent Color.
+- **Customize Desk Button:** Click **Customize Desk** right next to your greeting on the primary monitor anytime to:
+  - Choose your **Visual Density**:
+    - **Calm Minimal:** Shows only your active Project Presence / Next Action bar, Weather, and Projects switcher over the wide-open 3D Watercolor Meadow.
+    - **Cozy Balanced *(Default)*:** Adds your Quick Notes stationery, Today's Tasks stationery, Apps launcher, and Monthly Calendar.
+    - **Full Studio:** Also adds the inline **Project Inbox** quick-capture bar right on the desktop.
+  - **Toggle Individual Widgets:** Check or uncheck any card (`Project Presence & Next Action`, `Quick Notes`, `Today's Tasks`, `Quick Inbox`, `Weather`, `Pinned Apps`, `Calendar`, `Projects`).
+- **Pure Meadow Mode & Native Desktop Peek:**
+  - Click **Pure Meadow** in the bottom-left sidebar to hide all cards and enjoy the uninterrupted 3D meadow.
+  - Press **`Win + \`** anytime to temporarily peek at your original Windows desktop icons and wallpaper; press **`Win + \`** again to return.
+- **Multi-Monitor Panorama:** Your Windows Primary Display hosts your sidebar and chosen desk cards; all secondary monitors extend the continuous 3D watercolor meadow seamlessly across bezels (and support File Explorer drag-and-drop and petting 3D animals).
 
 ---
 
-## 3. 3D Animals & Customizing Settings
+## 2. Restore: Project DNA, 1-Click Workspace Launch & Window Recipes
 
-- **Petting Companions:** Click **Marmalade** (the sleeping tabby cat on the mossy rock) or any animal in the meadow to see a happy reaction!
-- **Inviting More Animals:** Open **Animals** in the left sidebar to assign companions (*Marmalade*, *Sunny Bees & Butterflies*, *Pippin the Clover Bunny*, *Russet the Fox*, or custom `.glb` packs) to different meadow perches.
-- **Windows Theme, Startup & Performance (`Settings`):**
-  - **Start with Windows:** Toggle **Start with Windows** in **Settings** (or via **System Tray → Start with Windows**) so CozyDo launches automatically when you sign in to Windows 11. Respects Windows Task Manager's Startup Apps control too.
-  - **Windows 11 Theme Sync:** Defaults to `Match Windows`—changing Windows between Dark and Light mode or picking a new Windows Accent Color updates CozyDo's frosted cards live!
-  - **Graphics Quality:** Choose between `Painterly High` (full Kuwahara brush filter + Bloom), `Cozy Standard` (Bloom + paper grain), or `Laptop Eco` (`0%` idle GPU on-demand rendering). CozyDo also pauses rendering to `0%` GPU automatically whenever a monitor is covered by a maximized window or fullscreen game.
+Open **Workspace** in the left sidebar (or click **Open Workspace** on your desktop Project Presence bar):
 
+- **1-Click Project Launch:** Opens your project's Main Application, Secondary Applications, Root Folder, and attached Chrome Window together—and positions open windows back onto their saved monitors and coordinates.
+- **Capture Open Windows as a Recipe:**
+  1. Arrange your open apps (e.g., Unity, Blender, VS Code, Explorer, Chrome) across your monitors however you like.
+  2. Open **Workspace → Capture Open Windows**.
+  3. Uncheck any unrelated windows, name the recipe (e.g., *Coding Session*, *Shader Art*, *Research*, *Client Meeting*), and click **Save Recipe**.
+  4. Pick and launch any recipe straight from the desktop Presence bar!
+- **Project DNA:** Configure each project's identity and environment:
+  - **Category & Desired Outcome** (North-Star Goal),
+  - **Project Heartbeat** (*Automatic*, *Moving forward*, *Needs gentle attention*, *Waiting on something*, *Paused intentionally*, *Resting quietly*, *Completed* — **zero shaming**; a paused project is never treated as a failure),
+  - **Primary Local Root Folder** (automatically scanned in read-only mode to surface recently modified files),
+  - **Main & Secondary Apps** (picked locally via `.exe` / `.lnk`),
+  - **Chrome Browser Profile** (`Default`, `Profile 1`, etc.),
+  - **Ambient Desk Mood** (*Warm Sunrise*, *Golden Afternoon*, *Calm Morning Mist*, *Cozy Twilight*),
+  - **Optional Scheduled Prompt Time** (gently asks *"Ready to open [Project]'s full workspace?"* at your chosen time without forcefully hijacking focus).
+- **Startup Choice (`Calm & Desk` Settings):** Choose whether CozyDo opens to your **Last Project Desk**, **Prompts to Restore Your Last Workspace**, or starts on a **Clean Pure Meadow**.
 
-- **a real guide that I actually wrote**
-  - **Keep my core idea - app that stay in place of desktop, keeps track of projects**
+---
 
-ok my idea is bring everything about the project under user's hand - windows desktop (where most users are).
+## 3. Gather & Organize: Inbox, Local/Cloud Files, Safe Previews & Chrome
 
-it can
-1. manage local project files
-2. open and view remote files
-3. manage browser tabs, web pages
-4. plan
-5. track
-6. it's calm
-7. set your own schedule when to receive notifications.
-8. select project and open related workspaces like other apps but it's always under user's hand - windows desktop.
+### Quick Project Inbox (`Inbox` or `Ctrl + Shift + I`)
+- Throw unsorted links, web selections, file references, or rough ideas into your active project's **Inbox** without deciding where they belong yet.
+- Triage items in 1 click: **`→ Task`**, **`→ Library`**, or **`→ Notes`**.
 
-what other things you can think of?
+### Local, Cloud & NAS Files + Read-Only Quick Previews (`Files & Cloud`)
+- **Non-Destructive File Linking:** Drag files or folders from File Explorer onto any monitor (or click **Link Local / Cloud File** / **Link Folder / NAS**). CozyDo saves **only a path reference**—your original files never move, copy, or get modified.
+- **4-Mode Cloud & Remote Clarity:**
+  - **Sync Status Detection:** CozyDo automatically labels paths on `OneDrive`, `Google Drive`, `Dropbox`, `iCloud`, and `NAS / Network (\\server\share)`—distinguishing `Synced` local files from `Cloud-Only` placeholders (and **never** triggers unexpected large cloud downloads during previews!).
+  - **Read-Only In-App Preview (`👁` Eye icon):** Peek inside code, Markdown, JSON, shaders, logs, images, and folders right inside CozyDo without launching heavy external editors.
+  - **Open / Edit:** Click any file or folder to open it in its native Windows default application (`UseShellExecute`), or click the folder icon to reveal it in File Explorer.
+  - **Remote Cloud Docs & Server Links:** Save `Google Docs/Drive`, `OneDrive Web`, `Figma`, `Notion`, or `sftp://` endpoints alongside local references with clear `Cloud Doc (Link)` / `SFTP Server` badges.
+- **Smart Tags, Annotations & Hygiene:** Add `#tags` and written annotations directly onto any file or webpage, filter by tag in 1 click, share references across projects (`+ Project…`), browse **Frequent Directories**, view **Recently Modified Files** from your project's Root Folder (plus optional recent `Downloads`), and clean up duplicate links in 1 click.
 
-what other brilliant features other apps offer - you want me to look before I build?
+### Chrome Window, Live Tabs & Web Clipper (`Chrome`)
+- **One-Time Setup:** Open **Chrome** in CozyDo's sidebar → click **1. Open Extension Folder** and **2. Copy `chrome://extensions`** → enable **Developer mode** in Chrome → **Load unpacked** → select CozyDo's `chrome-extension` folder.
+- **Capabilities:**
+  - Attach a real Chrome window to any project (auto-syncing live tabs, pinned states, and Tab Groups).
+  - **Reopen Closed Windows (`Ctrl + Shift + T`):** Restores closed project Chrome windows with tab order, pinned tabs, tab groups, window bounds, and back/forward history without duplicating windows.
+  - **Web Clipper & Context Menu:** Highlight text on any webpage in Chrome and right-click → **Clip Selected Text to CozyDo** (or **Throw into CozyDo Project Inbox**).
+  - **Close Duplicate Tabs:** 1-click duplicate tab cleanup from either CozyDo's **Chrome** drawer or Chrome's toolbar popup.
 
-I'd expand your concept in five directions:
-1. Gather — bring files, websites, apps, notes, and resources together.
-2. Organize — structure them around projects, not around separate applications.
-3. Execute — plan work, track progress, and manage next actions.
-4. Restore — return to exactly the workspace and context you left.
-5. Protect attention — make the desktop calm, predictable, and respectful of the user's schedule.
+---
 
-A. Project context and workspace restoration
-Highest priority
-This is where I think you could create something genuinely valuable.
-- Workspace snapshots — save the state of a project at any moment.
-- One-click project launch — open its applications, folders, browser tabs, and documents together.
-- Window arrangement — restore each application's position, size, and monitor.
-- Last session recovery — return to where you left off, even after restarting Windows.
-- Multiple workspace profiles — for example, Coding, Research, Design, Testing.
-- Project switching — move between projects without losing the previous working state.
-- Startup choice — choose whether Windows opens your last project, a dashboard, or a clean desktop.
-- Temporary workspaces — create a workspace for a short-lived task without creating a permanent project.
-Imagine selecting Honey Hill and having Unity, Blender, your project folder, reference images, documentation, browser tabs, and task list all open in their previous positions.
+## 4. Execute: Next Action, Kanban, Milestones & Resource-Linked Tasks
 
-That's much more powerful than opening a folder.
-B. Project knowledge and resource management
-- Project inbox — quickly throw files, links, screenshots, and notes into a project without deciding where they belong.
-- Resource library — organize references, documents, images, videos, code snippets, and assets.
-- Smart tagging — tags shared across files, websites, tasks, and notes.
-- Web clipping — save an entire article, image, selected text, or page into a project.
-- Annotations — write notes directly against a file, image, PDF, or website.
-- Project timeline — see important decisions, files added, tasks completed, and milestones.
-- Decision log — remember why you made a technical or design decision.
-- Related resources — automatically surface files and links associated with the current task.
-- Version history — see previous versions of project notes, workspace configurations, and important resources.
-A particularly good idea: attach resources to tasks. A task shouldn't just say "Fix terrain shader." It should contain the relevant Unity scene, shader file, reference image, and documentation.
-C. File management
-- Local files and folders.
-- Remote files from OneDrive, Google Drive, Dropbox, NAS, and network locations.
-- SFTP and remote server access.
-- File previews without opening the original application.
-- File tagging and project-specific collections.
-- Duplicate detection.
-- Recently modified files.
-- File activity history.
-- Folder synchronization status.
-- Drag-and-drop between projects.
-- Quick access to frequently used directories.
-- Project file search across local and connected storage.
-Important: distinguish between linking to a remote file, previewing it, editing it, and synchronizing it. These are four different capabilities with different technical requirements.
-D. Browser and research management
-- Browser tabs grouped by project.
-- Saved browser sessions.
-- Multiple browser profiles.
-- Save a page to a project with one click.
-- Save selected text and screenshots.
-- Search across saved webpages.
-- Detect duplicate tabs.
-- Recover closed tabs and previous sessions.
-- Track reading progress.
-- Attach websites to tasks.
-- Save a webpage as a permanent reference.
-- Project-specific bookmarks.
-E. Planning and progress
-- Project goals and desired outcomes.
-- Milestones and deadlines.
-- Kanban board.
-- Calendar and timeline.
-- Task dependencies.
-- Recurring tasks.
-- Subtasks and checklists.
-- Priorities and estimates.
-- Daily and weekly planning.
-- Project health indicators.
-- Blockers and waiting-on-something status.
-- Time tracking (optional).
-- Progress history.
-- Automatic stale-project detection.
-I'd also add a Next Action feature. Every active project should have one obvious answer to: "What's the next thing I should do?"
-F. Calmness and attention management
-This could become a major part of your identity.
-- User-defined notification schedules.
-- Quiet hours and focus hours.
-- Notification batching instead of constant interruptions.
-- Per-project notification settings.
-- Snooze notifications until a chosen time.
-- Focus mode that hides unrelated projects.
-- Gentle reminders for inactive projects.
-- No aggressive red overdue counters.
-- Customizable visual density.
-- Minimal dashboard mode.
-- Optional ambient sounds or themes.
-- A clear distinction between urgent and merely unfinished work.
-One interesting idea: project presence. When a user is working on one project, unrelated project notifications and information disappear. The desktop becomes a dedicated environment for that project.
-G. Automation and intelligence
-- Automatically open project workspace at a scheduled time.
-- Run scripts when a project launches.
-- Execute a predefined sequence of actions.
-- Automatically collect recently modified project files.
-- Detect new files added to project directories.
-- Automatically associate downloaded files with the active project.
-- Create tasks from selected text or screenshots.
-- AI-generated project summaries.
-- AI-generated next-action suggestions.
-- Detect potentially abandoned projects.
-- Search files, notes, websites, and tasks using natural language.
-- Project-specific AI assistant with access to selected resources.
-For example: "What was I working on in Honey Hill last time?" It could summarize your last session, recently modified files, unfinished tasks, and open browser references.
+- **Today's Next Action:** Every active project answers *"What's the single next thing I should do?"* right on your desktop Presence bar—complete with clickable chips for any files or websites attached to that task.
+- **Plan & Tasks (`Checklist` · `Kanban Board` · `Goals & Milestones`):**
+  - Switch effortlessly between a clean **Checklist**, a 4-column **Kanban Board** (*To Do*, *In Progress*, *Waiting / Blocked*, *Completed*), and **Goals & Milestones**.
+  - Click **`📎 Details`** on any task to **attach project files and websites directly to that task**, add subtasks, set *Waiting On* blockers or task prerequisites, or configure daily/weekly recurring tasks.
+  - Priorities use calm labels (*Focus Today*, *Normal*, *Someday*)—no aggressive red overdue counters.
 
-3. Other features that could make your product special
-Here are some ideas that I think are particularly interesting beyond what those apps already offer.
-1. Project DNA
-Each project has a customizable identity and configuration.
+---
 
-For example:
+## 5. Project Memory, Universal Search & Secure Project Handoff
 
+- **Project Memory & Decision Log (`Memory`):**
+  - Instant ***"What was I working on?"*** briefing summarizing your last active session, completed tasks, key decisions, recent root-folder edits, unread links, and suggested next actions.
+  - Record technical or creative decisions in the **Decision Log** so you always remember *why* a choice was made, alongside an automatic chronological activity timeline (plus rolling **Version History** inside **Notes**!).
+- **Universal Natural-Language Search (`Ctrl + K`):**
+  - Search across all projects' files, recent root-folder edits, cloud docs, web clips, live/saved Chrome tabs, tasks, milestones, notes, inbox items, and decisions in one place.
+  - Understands natural filters like `terrain shader last week`, `unread`, `#art`, `type:file`, `type:task`, `type:web`, and `type:decision`.
+- **Secure Portable Project Handoff (`Projects → Export / Import .cozyproj.json`):**
+  - **Temporary Workspaces:** Check **Temp** when creating a project for short-lived tasks without permanent clutter.
+  - **Export Handoff (`.cozyproj.json`):** Packages notes, tasks, milestones, web references, clips, decisions, and workspace recipes while **automatically sanitizing personal local user paths** (`<PROJECT_ROOT>`) and stripping machine-specific binaries.
+  - **Verified Safe Import:** Importing a `.cozyproj.json` file displays a **Security Review** preview showing task/link counts and recommended app names—stripping external executable paths and non-HTTPS schemes so imported files can never execute untrusted programs.
 
-Honey Hill
+---
 
-Game development · Active
+## 6. Protect Attention: Calm Schedule, Quiet Hours & Focus Presence
 
-Active
+- **Focus Presence Mode:** Click **Focus Presence** at the bottom-left of the sidebar to turn your desktop into a dedicated room for your current project—hiding unrelated projects and batching non-urgent notifications.
+- **Quiet Hours & Snooze (`Calm & Desk` Settings):**
+  - Set global **Quiet Hours** (e.g., `20:00` to `08:30`), per-project notification windows (e.g., `09:00` to `18:00`), or 1-click **Snooze (`30m` / `2h`)**.
+  - Notifications arriving outside your schedule are never lost—they collect quietly inside your **Batched Quiet Digest** until you choose to check them.
 
-Project configuration
-- Main application: Unity
-- Secondary applications: Blender, VS Code
-- Local folder: D:/Projects/HoneyHill
-- Browser profile: Development
-- Reference library: Honey Hill Research
-- Default layout: Game Development
-- Notification schedule: 09:00–18:00
-- Preferred theme: Meadow
-  
-  The project remembers its own environment and preferences.
+---
 
-This makes project creation more than just creating a folder.
-2. Project heartbeat
-A visual indicator showing the current state of a project:
-- Moving forward.
-- Needs attention.
-- Waiting for something.
-- Inactive.
-- Paused intentionally.
-- Completed.
-It could derive from task activity, recent changes, milestones, and the user's own status.
+## 7. Keyboard Shortcuts Quick Reference
 
-The important part: don't shame users for inactivity. A paused project is not a failed project.
-3. Project memory
-A timeline of what happened:
-- Last time you worked on it.
-- Last files modified.
-- Last websites visited.
-- Last tasks completed.
-- Last decisions made.
-- Notes from previous sessions.
-When opening a project, show a concise "Previously" summary.
-4. Workspace recipes
-Allow users to save reusable combinations of apps, folders, tabs, and window arrangements.
-
-Examples:
-- Coding session.
-- Research session.
-- Client meeting.
-- Game art production.
-- Deployment.
-- Writing session.
-A project can have several recipes.
-5. Universal project search
-Search everything in one place:
-
-Find the terrain shader reference I saved last week.
-
-Search across:
-- Local files.
-- Remote documents.
-- Browser bookmarks.
-- Saved webpages.
-- Notes.
-- Tasks.
-- Project history.
-This could become one of the most frequently used features.
-6. Project handoff
-A project can be packaged into a portable workspace.
-
-For example, send someone a project workspace containing:
-- Project notes.
-- Important files or links.
-- Browser references.
-- Tasks and milestones.
-- Application requirements.
-- Workspace configuration.
-They can open it on their computer and reconstruct the environment, subject to having the required applications and access.
-7. Ambient desktop
-Instead of a static project dashboard, the desktop reflects the currently selected project.
-- Project-specific background.
-- Relevant shortcuts.
-- A subtle progress indicator.
-- Today's next action.
-- Important resources.
-- Gentle reminders.
-- A calm visual environment.
-Not a full-screen dashboard that demands attention. More like a personal working desk.
+| Shortcut | Action |
+| :--- | :--- |
+| **`Win + D`** | Reveal your CozyDo 3D Meadow & Project Desk across all monitors |
+| **`Win + \`** | **Peek Native Windows Desktop** (toggle native wallpaper & desktop icons) |
+| **`Ctrl + K`** | Open **Universal Natural-Language Search** |
+| **`Ctrl + Shift + I`** | Open **Project Quick Inbox** |
+| **`Esc`** | Close active modal drawer or blur input back to your desktop |

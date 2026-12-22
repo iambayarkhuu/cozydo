@@ -5,11 +5,30 @@ using CozyDo.Host.Desktop;
 
 namespace CozyDo.Host.Data;
 
+public sealed class SubtaskItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
+    public bool Done { get; set; }
+}
+
 public sealed class ProjectTask
 {
     public string Id { get; set; } = string.Empty;
     public string Text { get; set; } = string.Empty;
     public bool Done { get; set; }
+    public string Status { get; set; } = "todo"; // "todo" | "doing" | "waiting" | "done"
+    public string Priority { get; set; } = "normal"; // "focus" | "normal" | "someday"
+    public bool IsNextAction { get; set; }
+    public string? WaitingOn { get; set; }
+    public int? EstimateMinutes { get; set; }
+    public string Recurrence { get; set; } = "none"; // "none" | "daily" | "weekly"
+    public string? DependsOnTaskId { get; set; }
+    public string? MilestoneId { get; set; }
+    public List<string> Tags { get; set; } = [];
+    public List<SubtaskItem> Subtasks { get; set; } = [];
+    public List<string> AttachedIds { get; set; } = [];
+    public string? CompletedAt { get; set; }
 }
 
 public sealed class ProjectLink
@@ -17,6 +36,13 @@ public sealed class ProjectLink
     public string Id { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Url { get; set; } = string.Empty;
+    public string Kind { get; set; } = "web"; // "web" | "cloud-doc" | "clip" | "remote-server"
+    public List<string> Tags { get; set; } = [];
+    public string? Annotation { get; set; }
+    public string? ClippedText { get; set; }
+    public string ReadingStatus { get; set; } = "unread"; // "unread" | "reading" | "reviewed"
+    public bool IsPermanentRef { get; set; }
+    public string? AddedAt { get; set; }
 }
 
 public sealed class ProjectFileRef
@@ -26,6 +52,13 @@ public sealed class ProjectFileRef
     public string Path { get; set; } = string.Empty;
     public bool IsDirectory { get; set; }
     public string AddedAt { get; set; } = string.Empty;
+    public string Provider { get; set; } = "local"; // "local" | "onedrive" | "gdrive" | "dropbox" | "icloud" | "network"
+    public string SyncState { get; set; } = "local"; // "local" | "synced" | "cloud-only" | "missing"
+    public List<string> Tags { get; set; } = [];
+    public string? Annotation { get; set; }
+    public string? Collection { get; set; }
+    public string? LastModifiedUtc { get; set; }
+    public long? SizeBytes { get; set; }
 }
 
 public sealed class PinnedAppItem
@@ -84,6 +117,89 @@ public sealed class ProjectChromeSession
     public string? UpdatedAt { get; set; }
 }
 
+public sealed class ProjectDnaConfig
+{
+    public string Category { get; set; } = "Creative Project";
+    public string Goal { get; set; } = string.Empty;
+    public string Heartbeat { get; set; } = "auto"; // "auto" | "moving" | "attention" | "waiting" | "paused" | "resting" | "completed"
+    public string RootFolder { get; set; } = string.Empty;
+    public string MainAppName { get; set; } = string.Empty;
+    public string MainAppPath { get; set; } = string.Empty;
+    public List<PinnedAppItem> SecondaryApps { get; set; } = [];
+    public string BrowserProfile { get; set; } = "Default";
+    public string? DefaultRecipeId { get; set; }
+    public string NotifyWindowStart { get; set; } = "09:00";
+    public string NotifyWindowEnd { get; set; } = "18:00";
+    public bool NotificationsMuted { get; set; }
+    public string? ScheduledOpenTime { get; set; }
+    public string AmbientMood { get; set; } = "sunrise"; // "sunrise" | "golden" | "mist" | "twilight"
+    public bool IsTemporary { get; set; }
+}
+
+public sealed class ProjectMilestone
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? TargetDate { get; set; }
+    public bool Done { get; set; }
+}
+
+public sealed class ProjectInboxItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string Kind { get; set; } = "note"; // "note" | "link" | "file" | "clip"
+    public string Title { get; set; } = string.Empty;
+    public string Content { get; set; } = string.Empty;
+    public string? Url { get; set; }
+    public string? FilePath { get; set; }
+    public string CreatedAt { get; set; } = string.Empty;
+}
+
+public sealed class ProjectMemoryEntry
+{
+    public string Id { get; set; } = string.Empty;
+    public string Kind { get; set; } = "work"; // "work" | "decision" | "task" | "file" | "web" | "launch"
+    public string Summary { get; set; } = string.Empty;
+    public string? Detail { get; set; }
+    public string Timestamp { get; set; } = string.Empty;
+}
+
+public sealed class NoteVersionSnapshot
+{
+    public string Id { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public string Content { get; set; } = string.Empty;
+    public string SavedAt { get; set; } = string.Empty;
+}
+
+public sealed class SavedWindowPlacement
+{
+    public string AppName { get; set; } = string.Empty;
+    public string? ExecutablePath { get; set; }
+    public string WindowTitle { get; set; } = string.Empty;
+    public string? FolderPath { get; set; }
+    public int Left { get; set; }
+    public int Top { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public bool IsMaximized { get; set; }
+    public string? MonitorDeviceName { get; set; }
+    public bool Enabled { get; set; } = true;
+}
+
+public sealed class WorkspaceRecipe
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Icon { get; set; } = "code"; // "code" | "research" | "design" | "art" | "meeting" | "custom"
+    public List<string> AppPaths { get; set; } = [];
+    public List<string> FolderPaths { get; set; } = [];
+    public List<string> Urls { get; set; } = [];
+    public bool OpenChromeSession { get; set; } = true;
+    public List<SavedWindowPlacement> Windows { get; set; } = [];
+    public string? LastCapturedAt { get; set; }
+}
+
 public sealed class CozyPreferences
 {
     public string BrandTitle { get; set; } = "Cozee";
@@ -92,6 +208,16 @@ public sealed class CozyPreferences
     public string GraphicsQuality { get; set; } = "high"; // "high" | "standard" | "eco"
     public bool EcoMode { get; set; }
     public WeatherOverrideConfig? WeatherOverride { get; set; }
+    public string VisualDensity { get; set; } = "balanced"; // "minimal" | "balanced" | "studio"
+    public string StartupBehavior { get; set; } = "dashboard"; // "dashboard" | "restore-last" | "pure-meadow"
+    public List<string> VisibleWidgets { get; set; } = ["focus-bar", "notes", "tasks", "apps", "weather", "calendar", "projects"];
+    public bool FocusPresenceMode { get; set; }
+    public bool QuietHoursEnabled { get; set; }
+    public string QuietHoursStart { get; set; } = "20:00";
+    public string QuietHoursEnd { get; set; } = "08:30";
+    public string? SnoozeUntilUtc { get; set; }
+    public bool WatchDownloadsForActiveProject { get; set; }
+    public List<string> FrequentDirectories { get; set; } = [];
 }
 
 public sealed class MeadowProject
@@ -107,11 +233,18 @@ public sealed class MeadowProject
     public List<ProjectLink> Links { get; set; } = [];
     public List<ProjectFileRef> FileRefs { get; set; } = [];
     public ProjectChromeSession? ChromeSession { get; set; }
+    public ProjectDnaConfig Dna { get; set; } = new();
+    public List<ProjectMilestone> Milestones { get; set; } = [];
+    public List<ProjectInboxItem> Inbox { get; set; } = [];
+    public List<ProjectMemoryEntry> Memory { get; set; } = [];
+    public List<NoteVersionSnapshot> NoteHistory { get; set; } = [];
+    public List<WorkspaceRecipe> Recipes { get; set; } = [];
+    public string? LastWorkedAt { get; set; }
 }
 
 public sealed class WorkspaceState
 {
-    public int Version { get; set; } = 2;
+    public int Version { get; set; } = 3;
     public string ActiveProjectId { get; set; } = "honey-hill";
     public List<MeadowProject> Projects { get; set; } = [];
     public List<PinnedAppItem> PinnedApps { get; set; } = [];
@@ -167,16 +300,139 @@ public sealed class WorkspaceStore
         lock (_gate)
         {
             ShellIconExtractor.PopulateMissingIcons(next.PinnedApps);
+            string nowIso = DateTimeOffset.UtcNow.ToString("O");
+
             foreach (var nextProj in next.Projects)
             {
+                nextProj.Dna ??= new ProjectDnaConfig();
+                ShellIconExtractor.PopulateMissingIcons(nextProj.Dna.SecondaryApps);
+                FileInspectorService.EnrichFileRefs(nextProj.FileRefs);
+
                 var existing = _current.Projects.FirstOrDefault(p => p.Id == nextProj.Id);
-                if (existing?.ChromeSession is not null && nextProj.ChromeSession is null)
+                if (existing is not null)
                 {
-                    nextProj.ChromeSession = existing.ChromeSession;
+                    if (existing.ChromeSession is not null && nextProj.ChromeSession is null)
+                    {
+                        nextProj.ChromeSession = existing.ChromeSession;
+                    }
+
+                    // Auto-checkpoint rolling Note Version History when note text changes meaningfully
+                    if (!string.Equals(existing.Notes.Trim(), nextProj.Notes.Trim(), StringComparison.Ordinal) &&
+                        !string.IsNullOrWhiteSpace(existing.Notes))
+                    {
+                        bool shouldCheckpoint = nextProj.NoteHistory.Count == 0;
+                        if (!shouldCheckpoint &&
+                            DateTimeOffset.TryParse(nextProj.NoteHistory[0].SavedAt, out var lastSaved))
+                        {
+                            shouldCheckpoint = (DateTimeOffset.UtcNow - lastSaved) >= TimeSpan.FromMinutes(3) ||
+                                               Math.Abs(nextProj.Notes.Length - nextProj.NoteHistory[0].Content.Length) >= 120;
+                        }
+
+                        if (shouldCheckpoint)
+                        {
+                            nextProj.NoteHistory.Insert(0, new NoteVersionSnapshot
+                            {
+                                Id = $"ver-{Guid.NewGuid():N}"[..10],
+                                Label = "Auto-saved note version",
+                                Content = existing.Notes,
+                                SavedAt = nowIso
+                            });
+                            if (nextProj.NoteHistory.Count > 15)
+                            {
+                                nextProj.NoteHistory.RemoveRange(15, nextProj.NoteHistory.Count - 15);
+                            }
+                        }
+                    }
+
+                    // Track newly completed tasks in Project Memory automatically
+                    foreach (var nt in nextProj.Tasks)
+                    {
+                        if (nt.Done && nt.Status != "done") nt.Status = "done";
+                        if (!nt.Done && nt.Status == "done") nt.Status = "todo";
+
+                        var prevTask = existing.Tasks.FirstOrDefault(t => t.Id == nt.Id);
+                        if (nt.Done && (prevTask is null || !prevTask.Done))
+                        {
+                            nt.CompletedAt ??= nowIso;
+                            if (nt.IsNextAction) nt.IsNextAction = false;
+                            AppendMemoryLocked(nextProj, "task", $"Completed task: {nt.Text}", null);
+                        }
+                    }
                 }
             }
+
             _current = next;
             PersistLocked();
+        }
+    }
+
+    public void AppendMemory(string projectId, string kind, string summary, string? detail = null)
+    {
+        lock (_gate)
+        {
+            var project = _current.Projects.FirstOrDefault(p => p.Id == projectId);
+            if (project is null) return;
+            AppendMemoryLocked(project, kind, summary, detail);
+            PersistLocked();
+        }
+    }
+
+    private static void AppendMemoryLocked(MeadowProject project, string kind, string summary, string? detail)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O");
+        project.LastWorkedAt = nowIso;
+        project.Memory ??= [];
+        project.Memory.Insert(0, new ProjectMemoryEntry
+        {
+            Id = $"mem-{Guid.NewGuid():N}"[..10],
+            Kind = kind,
+            Summary = summary,
+            Detail = detail,
+            Timestamp = nowIso
+        });
+        if (project.Memory.Count > 60)
+        {
+            project.Memory.RemoveRange(60, project.Memory.Count - 60);
+        }
+    }
+
+    public (int AddedCount, string ProjectName) AddInboxClip(
+        string? projectId,
+        string kind,
+        string title,
+        string content,
+        string? url = null,
+        string? filePath = null)
+    {
+        lock (_gate)
+        {
+            var project = (!string.IsNullOrWhiteSpace(projectId)
+                              ? _current.Projects.FirstOrDefault(p => p.Id == projectId)
+                              : null)
+                          ?? _current.Projects.FirstOrDefault(p => p.Id == _current.ActiveProjectId)
+                          ?? _current.Projects.FirstOrDefault();
+            if (project is null) return (0, string.Empty);
+
+            if (!string.IsNullOrWhiteSpace(url) && !IsSafeExternalUrl(url))
+            {
+                url = null;
+            }
+
+            project.Inbox ??= [];
+            project.Inbox.Insert(0, new ProjectInboxItem
+            {
+                Id = $"inb-{Guid.NewGuid():N}"[..10],
+                Kind = kind,
+                Title = string.IsNullOrWhiteSpace(title) ? "Quick Capture" : title.Trim(),
+                Content = content?.Trim() ?? string.Empty,
+                Url = url?.Trim(),
+                FilePath = filePath?.Trim(),
+                CreatedAt = DateTimeOffset.UtcNow.ToString("O")
+            });
+
+            AppendMemoryLocked(project, kind == "clip" ? "web" : "work", $"Captured to Inbox: {title}", url ?? filePath);
+            PersistLocked();
+            return (1, project.Name);
         }
     }
 
@@ -204,7 +460,8 @@ public sealed class WorkspaceStore
 
     public (int AddedCount, string ProjectName) AddProjectLinks(
         string? projectId,
-        IEnumerable<(string Url, string? Title)> items)
+        IEnumerable<(string Url, string? Title)> items,
+        string? clippedText = null)
     {
         lock (_gate)
         {
@@ -220,16 +477,36 @@ public sealed class WorkspaceStore
             {
                 if (!IsSyncableHttpUrl(rawUrl)) continue;
                 string url = rawUrl.Trim();
-                bool exists = project.Links.Any(l => string.Equals(NormalizeUrlKey(l.Url), NormalizeUrlKey(url), StringComparison.OrdinalIgnoreCase));
-                if (exists) continue;
+                var existing = project.Links.FirstOrDefault(l =>
+                    string.Equals(NormalizeUrlKey(l.Url), NormalizeUrlKey(url), StringComparison.OrdinalIgnoreCase));
+
+                if (existing is not null)
+                {
+                    if (!string.IsNullOrWhiteSpace(clippedText))
+                    {
+                        existing.ClippedText = string.IsNullOrWhiteSpace(existing.ClippedText)
+                            ? clippedText.Trim()
+                            : $"{existing.ClippedText}\n\n{clippedText.Trim()}";
+                        existing.Kind = "clip";
+                        added++;
+                    }
+                    continue;
+                }
 
                 string title = !string.IsNullOrWhiteSpace(rawTitle) ? rawTitle.Trim() : TryExtractHost(url);
                 project.Links.Add(new ProjectLink
                 {
                     Id = $"lnk-{Guid.NewGuid():N}"[..12],
                     Title = title,
-                    Url = url
+                    Url = url,
+                    Kind = !string.IsNullOrWhiteSpace(clippedText)
+                        ? "clip"
+                        : ClassifyUrlKind(url),
+                    ClippedText = string.IsNullOrWhiteSpace(clippedText) ? null : clippedText.Trim(),
+                    ReadingStatus = "unread",
+                    AddedAt = DateTimeOffset.UtcNow.ToString("O")
                 });
+                AppendMemoryLocked(project, "web", $"Saved web resource: {title}", url);
                 added++;
             }
 
@@ -294,7 +571,6 @@ public sealed class WorkspaceStore
             var project = _current.Projects.FirstOrDefault(p => p.Id == projectId);
             if (project is null) return null;
 
-            // Ensure no two projects claim the exact same live Chrome windowId simultaneously
             if (liveWindowId is int winId)
             {
                 foreach (var other in _current.Projects)
@@ -339,8 +615,24 @@ public sealed class WorkspaceStore
 
             session.UpdatedAt = DateTimeOffset.UtcNow.ToString("O");
             project.ChromeSession = session;
+            project.LastWorkedAt = session.UpdatedAt;
             PersistLocked();
             return project.Name;
+        }
+    }
+
+    public MeadowProject ImportTransferredProject(MeadowProject imported)
+    {
+        lock (_gate)
+        {
+            imported.Id = $"proj-{Guid.NewGuid():N}"[..10];
+            imported.Dna ??= new ProjectDnaConfig();
+            FileInspectorService.EnrichFileRefs(imported.FileRefs);
+            AppendMemoryLocked(imported, "work", $"Imported portable project handoff \"{imported.Name}\"", null);
+            _current.Projects.Add(imported);
+            _current.ActiveProjectId = imported.Id;
+            PersistLocked();
+            return imported;
         }
     }
 
@@ -358,7 +650,10 @@ public sealed class WorkspaceStore
                 {
                     Id = $"lnk-{Guid.NewGuid():N}"[..12],
                     Title = !string.IsNullOrWhiteSpace(t.Title) ? t.Title.Trim() : TryExtractHost(t.Url),
-                    Url = t.Url.Trim()
+                    Url = t.Url.Trim(),
+                    Kind = ClassifyUrlKind(t.Url),
+                    ReadingStatus = "unread",
+                    AddedAt = DateTimeOffset.UtcNow.ToString("O")
                 });
             }
             else if (!string.IsNullOrWhiteSpace(t.Title) &&
@@ -372,8 +667,38 @@ public sealed class WorkspaceStore
     public static bool IsSyncableHttpUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url)) return false;
-        return url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-               url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) &&
+               (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
+                uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static bool IsSafeExternalUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) &&
+               (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
+                uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ||
+                uri.Scheme.Equals("sftp", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static string ClassifyUrlKind(string url)
+    {
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return "web";
+        if (uri.Scheme.Equals("sftp", StringComparison.OrdinalIgnoreCase)) return "remote-server";
+
+        string host = uri.Host.ToLowerInvariant();
+        if (host.Contains("docs.google.com") ||
+            host.Contains("drive.google.com") ||
+            host.Contains("onedrive.live.com") ||
+            host.Contains("sharepoint.com") ||
+            host.Contains("dropbox.com") ||
+            host.Contains("figma.com") ||
+            host.Contains("notion.so") ||
+            host.Contains("notion.site"))
+        {
+            return "cloud-doc";
+        }
+        return "web";
     }
 
     private static string NormalizeUrlKey(string url) => url.Trim().TrimEnd('/');
@@ -420,14 +745,31 @@ public sealed class WorkspaceStore
                     displayName = fullPath;
                 }
 
-                project.FileRefs.Add(new ProjectFileRef
+                var fileRef = new ProjectFileRef
                 {
                     Id = $"ref-{Guid.NewGuid():N}"[..12],
                     Name = displayName,
                     Path = fullPath,
                     IsDirectory = isDir,
                     AddedAt = DateTimeOffset.UtcNow.ToString("O")
-                });
+                };
+                FileInspectorService.EnrichSingleFileRef(fileRef);
+                project.FileRefs.Add(fileRef);
+
+                if (isDir)
+                {
+                    RememberFrequentDirectoryLocked(fullPath);
+                }
+                else
+                {
+                    string? parentDir = Path.GetDirectoryName(fullPath);
+                    if (!string.IsNullOrWhiteSpace(parentDir))
+                    {
+                        RememberFrequentDirectoryLocked(parentDir);
+                    }
+                }
+
+                AppendMemoryLocked(project, "file", $"Linked {(isDir ? "folder" : "file")}: {displayName}", fullPath);
                 added++;
             }
 
@@ -437,6 +779,18 @@ public sealed class WorkspaceStore
             }
 
             return (added, project.Name);
+        }
+    }
+
+    private void RememberFrequentDirectoryLocked(string dirPath)
+    {
+        if (string.IsNullOrWhiteSpace(dirPath) || !Directory.Exists(dirPath)) return;
+        _current.Preferences.FrequentDirectories ??= [];
+        _current.Preferences.FrequentDirectories.RemoveAll(d => string.Equals(d, dirPath, StringComparison.OrdinalIgnoreCase));
+        _current.Preferences.FrequentDirectories.Insert(0, dirPath);
+        if (_current.Preferences.FrequentDirectories.Count > 8)
+        {
+            _current.Preferences.FrequentDirectories.RemoveRange(8, _current.Preferences.FrequentDirectories.Count - 8);
         }
     }
 
@@ -476,22 +830,44 @@ public sealed class WorkspaceStore
         }
     }
 
+    /// <summary>
+    /// Opens a verified local file/folder/app path or allowlisted http/https/sftp URL via Windows Shell.
+    /// Blocks unsafe URI schemes (javascript:, ms-msdt:, search-ms:, etc.).
+    /// </summary>
     public static void OpenWithWindowsDefault(string target)
     {
         if (string.IsNullOrWhiteSpace(target)) return;
+        string trimmed = target.Trim();
+
+        // Security check: if it looks like a URI scheme (not a Windows drive "C:\" or UNC "\\"),
+        // allow only safe http/https/sftp protocols.
+        bool isDrivePath = trimmed.Length >= 2 && char.IsLetter(trimmed[0]) && trimmed[1] == ':';
+        bool isUncPath = trimmed.StartsWith(@"\\", StringComparison.Ordinal);
+        if (!isDrivePath && !isUncPath && trimmed.Contains(':'))
+        {
+            if (!IsSafeExternalUrl(trimmed))
+            {
+                MessageBox.Show(
+                    $"Blocked potentially unsafe URI scheme:\n{trimmed}",
+                    "CozyDo Security Guard",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+        }
 
         try
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = target,
+                FileName = trimmed,
                 UseShellExecute = true
             });
         }
         catch (Exception ex)
         {
             MessageBox.Show(
-                $"Windows could not open:\n{target}\n\n{ex.Message}",
+                $"Windows could not open:\n{trimmed}\n\n{ex.Message}",
                 "CozyDo — Open Reference",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
@@ -586,6 +962,22 @@ public sealed class WorkspaceStore
             state.Preferences.GraphicsQuality = "high";
             changed = true;
         }
+        if (string.IsNullOrWhiteSpace(state.Preferences.VisualDensity))
+        {
+            state.Preferences.VisualDensity = "balanced";
+            changed = true;
+        }
+        if (string.IsNullOrWhiteSpace(state.Preferences.StartupBehavior))
+        {
+            state.Preferences.StartupBehavior = "dashboard";
+            changed = true;
+        }
+        if (state.Preferences.VisibleWidgets is null || state.Preferences.VisibleWidgets.Count == 0)
+        {
+            state.Preferences.VisibleWidgets = ["focus-bar", "notes", "tasks", "apps", "weather", "calendar", "projects"];
+            changed = true;
+        }
+        state.Preferences.FrequentDirectories ??= [];
 
         if (state.PinnedApps is null || state.PinnedApps.Count == 0)
         {
@@ -607,9 +999,53 @@ public sealed class WorkspaceStore
             changed = true;
         }
 
-        if (state.Version < 2)
+        foreach (var proj in state.Projects)
         {
-            state.Version = 2;
+            proj.Dna ??= new ProjectDnaConfig();
+            proj.Milestones ??= [];
+            proj.Inbox ??= [];
+            proj.Memory ??= [];
+            proj.NoteHistory ??= [];
+            proj.Recipes ??= [];
+
+            foreach (var t in proj.Tasks)
+            {
+                t.Tags ??= [];
+                t.Subtasks ??= [];
+                t.AttachedIds ??= [];
+                if (string.IsNullOrWhiteSpace(t.Status))
+                {
+                    t.Status = t.Done ? "done" : "todo";
+                    changed = true;
+                }
+                if (string.IsNullOrWhiteSpace(t.Priority))
+                {
+                    t.Priority = "normal";
+                    changed = true;
+                }
+            }
+
+            foreach (var l in proj.Links)
+            {
+                l.Tags ??= [];
+                if (string.IsNullOrWhiteSpace(l.Kind))
+                {
+                    l.Kind = ClassifyUrlKind(l.Url);
+                    changed = true;
+                }
+                if (string.IsNullOrWhiteSpace(l.ReadingStatus))
+                {
+                    l.ReadingStatus = "unread";
+                    changed = true;
+                }
+            }
+
+            FileInspectorService.EnrichFileRefs(proj.FileRefs);
+        }
+
+        if (state.Version < 3)
+        {
+            state.Version = 3;
             changed = true;
         }
 
@@ -624,81 +1060,140 @@ public sealed class WorkspaceStore
         File.Move(tmp, _workspacePath, overwrite: true);
     }
 
-    private static WorkspaceState CreateSeededWorkspace() => new()
+    private static WorkspaceState CreateSeededWorkspace()
     {
-        Version = 2,
-        ActiveProjectId = "honey-hill",
-        PinnedApps = ShellIconExtractor.DiscoverDefaultPinnedApps(),
-        EquippedAnimals = new Dictionary<string, string>
+        string nowIso = DateTimeOffset.UtcNow.ToString("O");
+        return new WorkspaceState
         {
-            ["perch_rock_left"] = "ginger-cat",
-            ["air_lantern_left"] = "honey-bee"
-        },
-        Preferences = new CozyPreferences
-        {
-            BrandTitle = "Cozee",
-            GreetingSubtitle = "Have a productive and cozy day ♡",
-            ThemeMode = "system",
-            GraphicsQuality = "high",
-            EcoMode = false
-        },
-        Projects =
-        [
-            new MeadowProject
+            Version = 3,
+            ActiveProjectId = "honey-hill",
+            PinnedApps = ShellIconExtractor.DiscoverDefaultPinnedApps(),
+            EquippedAnimals = new Dictionary<string, string>
             {
-                Id = "honey-hill",
-                Name = "Honey Hill",
-                Subtitle = "Cozy meadow game & art direction",
-                Color = "#f4b942",
-                Landmark = "beehive",
-                Position = [-8.5, -3.0],
-                Notes = "Finish Honey Hill build\nReview watercolor shader lighting\nPlan next seasonal meadow update",
-                Tasks =
-                [
-                    new ProjectTask { Id = "hh-1", Text = "Fix UI alignment", Done = true },
-                    new ProjectTask { Id = "hh-2", Text = "Update game assets", Done = true },
-                    new ProjectTask { Id = "hh-3", Text = "Write blog post", Done = false },
-                    new ProjectTask { Id = "hh-4", Text = "Check server logs", Done = false },
-                    new ProjectTask { Id = "hh-5", Text = "Plan marketing", Done = false }
-                ],
-                Links =
-                [
-                    new ProjectLink { Id = "hh-lnk-1", Title = "Three.js Examples", Url = "https://threejs.org/examples/" }
-                ]
+                ["perch_rock_left"] = "ginger-cat",
+                ["air_lantern_left"] = "honey-bee"
             },
-            new MeadowProject
+            Preferences = new CozyPreferences
             {
-                Id = "portfolio-proj",
-                Name = "Portfolio",
-                Subtitle = "Design showcase & case studies",
-                Color = "#4ea8de",
-                Landmark = "windmill",
-                Position = [8.0, -2.0],
-                Notes = "Capture cozy golden-hour screenshots\nWrite short technical writeup on Windows 11 desktop layering",
-                Tasks =
-                [
-                    new ProjectTask { Id = "pf-1", Text = "Record multi-monitor meadow showcase", Done = false },
-                    new ProjectTask { Id = "pf-2", Text = "Polish typography & color palette", Done = false }
-                ],
-                Links =
-                [
-                    new ProjectLink { Id = "pf-lnk-1", Title = "React Three Fiber Docs", Url = "https://r3f.pmnd.rs/" }
-                ]
+                BrandTitle = "Cozee",
+                GreetingSubtitle = "Have a productive and cozy day ♡",
+                ThemeMode = "system",
+                GraphicsQuality = "high",
+                EcoMode = false,
+                VisualDensity = "balanced",
+                StartupBehavior = "dashboard",
+                VisibleWidgets = ["focus-bar", "notes", "tasks", "apps", "weather", "calendar", "projects"]
             },
-            new MeadowProject
-            {
-                Id = "personal-nook",
-                Name = "Personal",
-                Subtitle = "Reading list, sketches & daily life",
-                Color = "#a56cc1",
-                Landmark = "picnic",
-                Position = [0.2, -11.0],
-                Notes = "Weekend reading & cozy soundtrack inspirations\nDrop local reference folders right onto the desktop anytime",
-                Tasks =
-                [
-                    new ProjectTask { Id = "ps-1", Text = "Organize desktop reference folders", Done = false }
-                ]
-            }
-        ]
-    };
+            Projects =
+            [
+                new MeadowProject
+                {
+                    Id = "honey-hill",
+                    Name = "Honey Hill",
+                    Subtitle = "Cozy meadow game & art direction",
+                    Color = "#f4b942",
+                    Landmark = "beehive",
+                    Position = [-8.5, -3.0],
+                    LastWorkedAt = nowIso,
+                    Dna = new ProjectDnaConfig
+                    {
+                        Category = "Game Development",
+                        Goal = "Ship playable cozy watercolor meadow vertical slice",
+                        Heartbeat = "auto",
+                        BrowserProfile = "Default",
+                        NotifyWindowStart = "09:00",
+                        NotifyWindowEnd = "18:00",
+                        AmbientMood = "sunrise"
+                    },
+                    Notes = "Finish Honey Hill build\nReview watercolor shader lighting\nPlan next seasonal meadow update",
+                    Tasks =
+                    [
+                        new ProjectTask { Id = "hh-1", Text = "Fix UI alignment", Done = true, Status = "done", Priority = "normal" },
+                        new ProjectTask { Id = "hh-2", Text = "Update game assets", Done = true, Status = "done", Priority = "normal" },
+                        new ProjectTask { Id = "hh-3", Text = "Tune watercolor terrain rim shader", Done = false, Status = "doing", Priority = "focus", IsNextAction = true, AttachedIds = ["hh-lnk-1"], Tags = ["shader", "art"] },
+                        new ProjectTask { Id = "hh-4", Text = "Check server logs", Done = false, Status = "todo", Priority = "normal" },
+                        new ProjectTask { Id = "hh-5", Text = "Plan marketing", Done = false, Status = "todo", Priority = "someday" }
+                    ],
+                    Milestones =
+                    [
+                        new ProjectMilestone { Id = "ms-1", Title = "Watercolor Shader Lock", Done = true },
+                        new ProjectMilestone { Id = "ms-2", Title = "First Playable Meadow Demo", Done = false }
+                    ],
+                    Links =
+                    [
+                        new ProjectLink { Id = "hh-lnk-1", Title = "Three.js Examples", Url = "https://threejs.org/examples/", Kind = "web", Tags = ["shader", "reference"], ReadingStatus = "reading", AddedAt = nowIso }
+                    ],
+                    Memory =
+                    [
+                        new ProjectMemoryEntry
+                        {
+                            Id = "mem-seed-1",
+                            Kind = "decision",
+                            Summary = "Chose Real 3D Watercolor Toon Shader over flat 2D layers",
+                            Detail = "Keeps dynamic sunrise lighting, swaying grass, and 3D animal companions cohesive across monitors.",
+                            Timestamp = nowIso
+                        }
+                    ],
+                    Recipes =
+                    [
+                        new WorkspaceRecipe
+                        {
+                            Id = "rec-coding",
+                            Name = "Coding & Shader Session",
+                            Icon = "code",
+                            Urls = ["https://threejs.org/examples/"],
+                            OpenChromeSession = true
+                        }
+                    ]
+                },
+                new MeadowProject
+                {
+                    Id = "portfolio-proj",
+                    Name = "Portfolio",
+                    Subtitle = "Design showcase & case studies",
+                    Color = "#4ea8de",
+                    Landmark = "windmill",
+                    Position = [8.0, -2.0],
+                    Dna = new ProjectDnaConfig
+                    {
+                        Category = "Design & Writing",
+                        Goal = "Publish multi-monitor desktop case study",
+                        Heartbeat = "auto",
+                        AmbientMood = "golden"
+                    },
+                    Notes = "Capture cozy golden-hour screenshots\nWrite short technical writeup on Windows 11 desktop layering",
+                    Tasks =
+                    [
+                        new ProjectTask { Id = "pf-1", Text = "Record multi-monitor meadow showcase", Done = false, Status = "todo", Priority = "focus", IsNextAction = true },
+                        new ProjectTask { Id = "pf-2", Text = "Polish typography & color palette", Done = false, Status = "todo", Priority = "normal" }
+                    ],
+                    Links =
+                    [
+                        new ProjectLink { Id = "pf-lnk-1", Title = "React Three Fiber Docs", Url = "https://r3f.pmnd.rs/", Kind = "web", ReadingStatus = "unread", AddedAt = nowIso }
+                    ]
+                },
+                new MeadowProject
+                {
+                    Id = "personal-nook",
+                    Name = "Personal",
+                    Subtitle = "Reading list, sketches & daily life",
+                    Color = "#a56cc1",
+                    Landmark = "picnic",
+                    Position = [0.2, -11.0],
+                    Dna = new ProjectDnaConfig
+                    {
+                        Category = "Personal & Reading",
+                        Goal = "Keep a calm, clutter-free reading & sketch corner",
+                        Heartbeat = "paused",
+                        AmbientMood = "mist"
+                    },
+                    Notes = "Weekend reading & cozy soundtrack inspirations\nDrop local reference folders right onto the desktop anytime",
+                    Tasks =
+                    [
+                        new ProjectTask { Id = "ps-1", Text = "Organize desktop reference folders", Done = false, Status = "todo", Priority = "someday" }
+                    ]
+                }
+            ]
+        };
+    }
 }

@@ -12,7 +12,9 @@ const attachBtn = document.getElementById('attach-btn');
 const autosyncWrap = document.getElementById('autosync-wrap');
 const autosyncCheck = document.getElementById('autosync-check');
 const saveTabBtn = document.getElementById('save-tab-btn');
+const inboxTabBtn = document.getElementById('inbox-tab-btn');
 const saveAllBtn = document.getElementById('save-all-btn');
+const dedupeBtn = document.getElementById('dedupe-btn');
 const statusNote = document.getElementById('status-note');
 const projectsList = document.getElementById('projects-list');
 
@@ -193,6 +195,42 @@ saveAllBtn.addEventListener('click', () => {
         setStatusNote(`Saved ${res.saved} tab(s) to CozyDo ✓`);
       } else {
         setStatusNote(res?.error || 'Could not save tabs.');
+      }
+    }
+  );
+});
+
+inboxTabBtn?.addEventListener('click', () => {
+  const targetPid = projectSelect.value;
+  chrome.runtime.sendMessage(
+    {
+      type: 'popup.throwToInbox',
+      projectId: targetPid,
+      windowId: currentWindowId,
+    },
+    (res) => {
+      if (res?.ok) {
+        setStatusNote('Tossed into Project Inbox ✓');
+      } else {
+        setStatusNote(res?.error || 'Could not capture tab.');
+      }
+    }
+  );
+});
+
+dedupeBtn?.addEventListener('click', () => {
+  const targetPid = projectSelect.value;
+  chrome.runtime.sendMessage(
+    {
+      type: 'popup.dedupeWindowTabs',
+      projectId: targetPid,
+      windowId: currentWindowId,
+    },
+    (res) => {
+      if (res?.ok) {
+        setStatusNote(
+          res.closed > 0 ? `Closed ${res.closed} duplicate tab(s) ✓` : 'No duplicate tabs!'
+        );
       }
     }
   );

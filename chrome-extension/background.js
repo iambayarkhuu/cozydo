@@ -169,12 +169,16 @@ function sendNative(msg) {
   }
 }
 
+let reconnectDelayMs = 3500;
+
 function scheduleReconnect() {
   if (reconnectTimer) return;
+  const delay = reconnectDelayMs;
+  reconnectDelayMs = Math.min(15000, Math.round(reconnectDelayMs * 1.5));
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
     connectToNativeHost();
-  }, 2500);
+  }, delay);
 }
 
 function connectToNativeHost() {
@@ -221,6 +225,7 @@ async function handleNativeMessage(msg) {
     case 'host.pong': {
       hostConnected = Boolean(msg.hostConnected);
       if (hostConnected) {
+        reconnectDelayMs = 3500;
         const openWindows = await listOpenWindowsSummary();
         sendNative({ type: 'ext.windows', openWindows });
       }
@@ -325,6 +330,11 @@ async function handleNativeMessage(msg) {
 
     case 'cmd.closeTab': {
       await closeTabInProject(msg.tabId);
+      break;
+    }
+
+    case 'cmd.dedupeTabs': {
+      await dedupeWindowTabs(msg.projectId, msg.windowId);
       break;
     }
   }
@@ -908,6 +918,40 @@ async function closeTabInProject(tabId) {
   await chrome.tabs.remove(tabId).catch(() => {});
 }
 
+async function dedupeWindowTabs(projectId, windowId) {
+  const targetWinId = typeof windowId === 'number' ? windowId : bindings[projectId]?.windowId;
+  if (typeof targetWinId !== 'number') return 0;
+
+  const win = await safeGetWindow(targetWinId, true);
+  if (!win || !Array.isArray(win.tabs)) return 0;
+
+  const seen = new Set();
+  const toClose = [];
+  for (const t of win.tabs) {
+    const u = normalizeUrl(t.pendingUrl || t.url || '').toLowerCase();
+    if (!u || isBlankNewTabUrl(u)) continue;
+    if (seen.has(u)) {
+      if (typeof t.id === 'number' && !t.pinned) {
+        toClose.push(t.id);
+      }
+    } else {
+      seen.add(u);
+    }
+  }
+
+  if (toClose.length > 0) {
+    await chrome.tabs.remove(toClose).catch(() => {});
+    scheduleWindowSync(targetWinId, 80);
+    sendNative({
+      type: 'ext.toast',
+      message: `Closed ${toClose.length} duplicate tab${toClose.length === 1 ? '' : 's'}`,
+    });
+  } else {
+    sendNative({ type: 'ext.toast', message: 'No duplicate tabs found in window' });
+  }
+  return toClose.length;
+}
+
 // --- Chrome Event Listeners ---
 
 chrome.tabs.onCreated.addListener((tab) => {
@@ -1048,11 +1092,23 @@ async function rebuildContextMenus() {
       contexts: ['page', 'link'],
     });
 
+    chrome.contextMenus.create({
+      id: 'cozydo-clip-selection',
+      title: 'Clip Selected Text to CozyDo',
+      contexts: ['selection'],
+    });
+
+    chrome.contextMenus.create({
+      id: 'cozydo-inbox-active',
+      title: 'Throw into CozyDo Project Inbox',
+      contexts: ['page', 'link', 'selection'],
+    });
+
     if (Array.isArray(workspaceCache.projects) && workspaceCache.projects.length > 0) {
       chrome.contextMenus.create({
         id: 'cozydo-project-parent',
-        title: 'Save to CozyDo Project...',
-        contexts: ['page', 'link'],
+        title: 'Save / Clip to CozyDo Project...',
+        contexts: ['page', 'link', 'selection'],
       });
 
       for (const proj of workspaceCache.projects) {
@@ -1060,7 +1116,7 @@ async function rebuildContextMenus() {
           id: `cozydo-proj:${proj.id}`,
           parentId: 'cozydo-project-parent',
           title: proj.name,
-          contexts: ['page', 'link'],
+          contexts: ['page', 'link', 'selection'],
         });
       }
     }
@@ -1073,12 +1129,45 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   void (async () => {
     await ensureStateLoaded();
     const url = info.linkUrl || info.pageUrl || tab?.url || '';
-    const title = info.linkUrl ? info.selectionText || info.linkUrl : tab?.title || url;
-    if (!isHttpUrl(url)) return;
+    const selectedText = typeof info.selectionText === 'string' ? info.selectionText.trim() : '';
+    const title = tab?.title || info.linkUrl || url;
+    if (!isHttpUrl(url) && !selectedText) return;
 
     let projectId = workspaceCache.activeProjectId;
     if (typeof info.menuItemId === 'string' && info.menuItemId.startsWith('cozydo-proj:')) {
       projectId = info.menuItemId.slice('cozydo-proj:'.length);
+    }
+
+    if (info.menuItemId === 'cozydo-inbox-active') {
+      sendNative({
+        type: 'ext.addInbox',
+        projectId,
+        kind: selectedText ? 'clip' : 'link',
+        title: title || 'Web Capture',
+        content: selectedText || url,
+        url: isHttpUrl(url) ? url : null,
+      });
+      return;
+    }
+
+    if (info.menuItemId === 'cozydo-clip-selection' || selectedText) {
+      if (isHttpUrl(url)) {
+        sendNative({
+          type: 'ext.addLinks',
+          projectId,
+          clippedText: selectedText,
+          links: [{ url, title }],
+        });
+      } else {
+        sendNative({
+          type: 'ext.addInbox',
+          projectId,
+          kind: 'clip',
+          title: title || 'Text Clip',
+          content: selectedText,
+        });
+      }
+      return;
     }
 
     sendNative({
@@ -1180,6 +1269,30 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         } else {
           sendResponse({ ok: false, error: 'No http/https tabs in this window.' });
         }
+        break;
+      }
+
+      case 'popup.throwToInbox': {
+        const [activeTab] = await chrome.tabs.query({ active: true, windowId: msg.windowId });
+        if (activeTab && isHttpUrl(activeTab.url)) {
+          sendNative({
+            type: 'ext.addInbox',
+            projectId: msg.projectId,
+            kind: 'link',
+            title: activeTab.title || activeTab.url,
+            content: activeTab.url,
+            url: activeTab.url,
+          });
+          sendResponse({ ok: true });
+        } else {
+          sendResponse({ ok: false, error: 'Current tab is not an http/https webpage.' });
+        }
+        break;
+      }
+
+      case 'popup.dedupeWindowTabs': {
+        const closed = await dedupeWindowTabs(msg.projectId, msg.windowId);
+        sendResponse({ ok: true, closed });
         break;
       }
 

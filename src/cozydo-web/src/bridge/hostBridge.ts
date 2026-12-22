@@ -6,6 +6,7 @@ import type {
   HostToWebMessage,
   MeadowProject,
   MonitorInfoPayload,
+  ProjectDnaConfig,
   WindowsThemePayload,
   WorkspaceState,
 } from '../types';
@@ -38,7 +39,7 @@ declare global {
   }
 }
 
-const DEV_STORAGE_KEY = 'cozydo.workspace.v2';
+const DEV_STORAGE_KEY = 'cozydo.workspace.v3';
 const DEV_CHANNEL_NAME = 'cozydo-multi-monitor-sync';
 
 export const DEFAULT_CHROME_STATUS: ChromeBridgeStatusPayload = {
@@ -47,6 +48,24 @@ export const DEFAULT_CHROME_STATUS: ChromeBridgeStatusPayload = {
   extensionDirectory: 'chrome-extension',
   nativeHostRegistered: false,
   openWindows: [],
+};
+
+export const DEFAULT_DNA: ProjectDnaConfig = {
+  category: 'Creative Project',
+  goal: '',
+  heartbeat: 'auto',
+  rootFolder: '',
+  mainAppName: '',
+  mainAppPath: '',
+  secondaryApps: [],
+  browserProfile: 'Default',
+  defaultRecipeId: null,
+  notifyWindowStart: '09:00',
+  notifyWindowEnd: '18:00',
+  notificationsMuted: false,
+  scheduledOpenTime: null,
+  ambientMood: 'sunrise',
+  isTemporary: false,
 };
 
 export const DEFAULT_THEME: WindowsThemePayload = {
@@ -110,8 +129,18 @@ export const DEFAULT_PACKS: AnimalPackDescriptor[] = [
   },
 ];
 
+export const DEFAULT_VISIBLE_WIDGETS = [
+  'focus-bar',
+  'notes',
+  'tasks',
+  'apps',
+  'weather',
+  'calendar',
+  'projects',
+];
+
 export const DEFAULT_WORKSPACE: WorkspaceState = {
-  version: 2,
+  version: 3,
   activeProjectId: 'honey-hill',
   pinnedApps: [
     { id: 'app-vscode', name: 'VS Code', targetPath: 'code' },
@@ -129,6 +158,16 @@ export const DEFAULT_WORKSPACE: WorkspaceState = {
     graphicsQuality: 'high',
     ecoMode: false,
     weatherOverride: null,
+    visualDensity: 'balanced',
+    startupBehavior: 'dashboard',
+    visibleWidgets: DEFAULT_VISIBLE_WIDGETS,
+    focusPresenceMode: false,
+    quietHoursEnabled: false,
+    quietHoursStart: '20:00',
+    quietHoursEnd: '08:30',
+    snoozeUntilUtc: null,
+    watchDownloadsForActiveProject: false,
+    frequentDirectories: [],
   },
   projects: [
     {
@@ -138,23 +177,69 @@ export const DEFAULT_WORKSPACE: WorkspaceState = {
       color: '#f4b942',
       landmark: 'beehive',
       position: [-8.5, -3.0],
+      lastWorkedAt: new Date().toISOString(),
+      dna: {
+        ...DEFAULT_DNA,
+        category: 'Game Development',
+        goal: 'Ship playable cozy watercolor meadow vertical slice',
+        ambientMood: 'sunrise',
+      },
       notes:
         'Finish Honey Hill build\nReview watercolor shader lighting\nPlan next seasonal meadow update',
       tasks: [
-        { id: 'hh-1', text: 'Fix UI alignment', done: true },
-        { id: 'hh-2', text: 'Update game assets', done: true },
-        { id: 'hh-3', text: 'Write blog post', done: false },
-        { id: 'hh-4', text: 'Check server logs', done: false },
-        { id: 'hh-5', text: 'Plan marketing', done: false },
+        { id: 'hh-1', text: 'Fix UI alignment', done: true, status: 'done', priority: 'normal' },
+        { id: 'hh-2', text: 'Update game assets', done: true, status: 'done', priority: 'normal' },
+        {
+          id: 'hh-3',
+          text: 'Tune watercolor terrain rim shader',
+          done: false,
+          status: 'doing',
+          priority: 'focus',
+          isNextAction: true,
+          tags: ['shader', 'art'],
+          attachedIds: ['hh-link-1'],
+        },
+        { id: 'hh-4', text: 'Check server logs', done: false, status: 'todo', priority: 'normal' },
+        { id: 'hh-5', text: 'Plan marketing', done: false, status: 'todo', priority: 'someday' },
+      ],
+      milestones: [
+        { id: 'ms-1', title: 'Watercolor Shader Lock', done: true },
+        { id: 'ms-2', title: 'First Playable Meadow Demo', done: false },
       ],
       links: [
         {
           id: 'hh-link-1',
           title: 'Three.js Examples',
           url: 'https://threejs.org/examples/',
+          kind: 'web',
+          tags: ['shader', 'reference'],
+          readingStatus: 'reading',
         },
       ],
       fileRefs: [],
+      inbox: [],
+      memory: [
+        {
+          id: 'mem-1',
+          kind: 'decision',
+          summary: 'Chose Real 3D Watercolor Toon Shader over flat 2D layers',
+          detail: 'Keeps dynamic sunrise lighting, swaying grass, and 3D animal companions cohesive.',
+          timestamp: new Date().toISOString(),
+        },
+      ],
+      noteHistory: [],
+      recipes: [
+        {
+          id: 'rec-1',
+          name: 'Coding & Shader Session',
+          icon: 'code',
+          appPaths: [],
+          folderPaths: [],
+          urls: ['https://threejs.org/examples/'],
+          openChromeSession: true,
+          windows: [],
+        },
+      ],
     },
     {
       id: 'portfolio-proj',
@@ -163,14 +248,32 @@ export const DEFAULT_WORKSPACE: WorkspaceState = {
       color: '#4ea8de',
       landmark: 'windmill',
       position: [8.0, -2.0],
+      dna: {
+        ...DEFAULT_DNA,
+        category: 'Design & Writing',
+        goal: 'Publish multi-monitor desktop case study',
+        ambientMood: 'golden',
+      },
       notes:
         'Capture golden-hour desktop screenshots\nWrite short technical overview',
       tasks: [
-        { id: 'pf-1', text: 'Record multi-monitor meadow showcase', done: false },
-        { id: 'pf-2', text: 'Polish typography & color palette', done: false },
+        {
+          id: 'pf-1',
+          text: 'Record multi-monitor meadow showcase',
+          done: false,
+          status: 'todo',
+          priority: 'focus',
+          isNextAction: true,
+        },
+        { id: 'pf-2', text: 'Polish typography & color palette', done: false, status: 'todo', priority: 'normal' },
       ],
+      milestones: [],
       links: [],
       fileRefs: [],
+      inbox: [],
+      memory: [],
+      noteHistory: [],
+      recipes: [],
     },
     {
       id: 'personal-nook',
@@ -179,27 +282,101 @@ export const DEFAULT_WORKSPACE: WorkspaceState = {
       color: '#a56cc1',
       landmark: 'picnic',
       position: [0.2, -11.0],
+      dna: {
+        ...DEFAULT_DNA,
+        category: 'Personal & Reading',
+        heartbeat: 'paused',
+        ambientMood: 'mist',
+      },
       notes:
         'Weekend reading & cozy soundtrack inspirations\nDrag local files or folders right onto the desktop anytime',
-      tasks: [{ id: 'ps-1', text: 'Organize reference folders', done: false }],
+      tasks: [{ id: 'ps-1', text: 'Organize reference folders', done: false, status: 'todo', priority: 'someday' }],
+      milestones: [],
       links: [],
       fileRefs: [],
+      inbox: [],
+      memory: [],
+      noteHistory: [],
+      recipes: [],
     },
   ],
 };
 
+function normalizeProject(p: Partial<MeadowProject>, idx: number): MeadowProject {
+  const fallback = DEFAULT_WORKSPACE.projects[idx % DEFAULT_WORKSPACE.projects.length];
+  return {
+    id: p.id || `proj-${idx}`,
+    name: p.name || fallback.name,
+    subtitle: p.subtitle ?? '',
+    color: p.color || fallback.color,
+    landmark: p.landmark || fallback.landmark,
+    position: p.position || fallback.position,
+    notes: p.notes ?? '',
+    tasks: Array.isArray(p.tasks)
+      ? p.tasks.map((t) => ({
+          ...t,
+          status: t.status || (t.done ? 'done' : 'todo'),
+          priority: t.priority || 'normal',
+          tags: Array.isArray(t.tags) ? t.tags : [],
+          subtasks: Array.isArray(t.subtasks) ? t.subtasks : [],
+          attachedIds: Array.isArray(t.attachedIds) ? t.attachedIds : [],
+        }))
+      : [],
+    links: Array.isArray(p.links)
+      ? p.links.map((l) => ({
+          ...l,
+          kind: l.kind || 'web',
+          tags: Array.isArray(l.tags) ? l.tags : [],
+          readingStatus: l.readingStatus || 'unread',
+        }))
+      : [],
+    fileRefs: Array.isArray(p.fileRefs)
+      ? p.fileRefs.map((f) => ({
+          ...f,
+          provider: f.provider || 'local',
+          syncState: f.syncState || 'local',
+          tags: Array.isArray(f.tags) ? f.tags : [],
+        }))
+      : [],
+    chromeSession: p.chromeSession ?? null,
+    dna: {
+      ...DEFAULT_DNA,
+      ...(p.dna ?? {}),
+      secondaryApps: Array.isArray(p.dna?.secondaryApps) ? p.dna!.secondaryApps : [],
+    },
+    milestones: Array.isArray(p.milestones) ? p.milestones : [],
+    inbox: Array.isArray(p.inbox) ? p.inbox : [],
+    memory: Array.isArray(p.memory) ? p.memory : [],
+    noteHistory: Array.isArray(p.noteHistory) ? p.noteHistory : [],
+    recipes: Array.isArray(p.recipes)
+      ? p.recipes.map((r) => ({
+          ...r,
+          appPaths: Array.isArray(r.appPaths) ? r.appPaths : [],
+          folderPaths: Array.isArray(r.folderPaths) ? r.folderPaths : [],
+          urls: Array.isArray(r.urls) ? r.urls : [],
+          windows: Array.isArray(r.windows) ? r.windows : [],
+        }))
+      : [],
+    lastWorkedAt: p.lastWorkedAt ?? null,
+  };
+}
+
 function normalizeWorkspace(parsed: Partial<WorkspaceState>): WorkspaceState {
-  const projects =
+  const rawProjects =
     Array.isArray(parsed.projects) && parsed.projects.length > 0
       ? parsed.projects
       : DEFAULT_WORKSPACE.projects;
+  const projects = rawProjects.map((p, idx) => normalizeProject(p, idx));
+
   const activeProjectId =
     parsed.activeProjectId && projects.some((p) => p.id === parsed.activeProjectId)
       ? parsed.activeProjectId
       : projects[0].id;
 
+  const rawPrefs = parsed.preferences ?? ({} as Partial<WorkspaceState['preferences']>);
+
   return {
-    version: 2,
+    version: 3,
     activeProjectId,
     projects,
     pinnedApps: Array.isArray(parsed.pinnedApps)
@@ -211,7 +388,14 @@ function normalizeWorkspace(parsed: Partial<WorkspaceState>): WorkspaceState {
         : DEFAULT_WORKSPACE.equippedAnimals,
     preferences: {
       ...DEFAULT_WORKSPACE.preferences,
-      ...(parsed.preferences ?? {}),
+      ...rawPrefs,
+      visibleWidgets:
+        Array.isArray(rawPrefs.visibleWidgets) && rawPrefs.visibleWidgets.length > 0
+          ? rawPrefs.visibleWidgets
+          : DEFAULT_VISIBLE_WIDGETS,
+      frequentDirectories: Array.isArray(rawPrefs.frequentDirectories)
+        ? rawPrefs.frequentDirectories
+        : [],
     },
   };
 }
@@ -317,13 +501,16 @@ class HostBridge {
     current: WorkspaceState,
     name: string,
     color = '#f4b942',
-    landmark: ClearingLandmark = 'beehive'
+    landmark: ClearingLandmark = 'beehive',
+    isTemporary = false,
+    category = 'Creative Project'
   ): MeadowProject {
     const spot = findNextClearingSpot(current.projects);
+    const nowIso = new Date().toISOString();
     const created: MeadowProject = {
       id: `proj-${Date.now().toString(36)}`,
-      name: name.trim() || 'New Project',
-      subtitle: 'Cozy workspace project',
+      name: name.trim() || (isTemporary ? 'Quick Desk' : 'New Project'),
+      subtitle: isTemporary ? 'Temporary short-lived workspace' : category,
       color,
       landmark,
       position: spot,
@@ -331,6 +518,24 @@ class HostBridge {
       tasks: [],
       links: [],
       fileRefs: [],
+      dna: {
+        ...DEFAULT_DNA,
+        category: isTemporary ? 'Temporary Workspace' : category,
+        isTemporary,
+      },
+      milestones: [],
+      inbox: [],
+      memory: [
+        {
+          id: `mem-${Date.now().toString(36)}`,
+          kind: 'work',
+          summary: `Created ${isTemporary ? 'temporary workspace' : 'project'} "${name.trim() || 'New Project'}"`,
+          timestamp: nowIso,
+        },
+      ],
+      noteHistory: [],
+      recipes: [],
+      lastWorkedAt: nowIso,
     };
     const next: WorkspaceState = {
       ...current,
@@ -341,7 +546,12 @@ class HostBridge {
     return created;
   }
 
-  public async handleDropEvent(e: React.DragEvent, projectId: string, current: WorkspaceState) {
+  public async handleDropEvent(
+    e: React.DragEvent,
+    projectId: string,
+    current: WorkspaceState,
+    intoInbox = false
+  ) {
     e.preventDefault();
     e.stopPropagation();
 
@@ -354,7 +564,7 @@ class HostBridge {
       .filter((item) => item.kind === 'file' && typeof item.getAsFileSystemHandle === 'function')
       .map((item) => item.getAsFileSystemHandle!().catch(() => null));
 
-    if (this.isWebView2 && window.chrome?.webview?.postMessageWithAdditionalObjects) {
+    if (!intoInbox && this.isWebView2 && window.chrome?.webview?.postMessageWithAdditionalObjects) {
       const handles = (await Promise.all(handlePromises)).filter(
         (h): h is FileSystemHandle => h !== null
       );
@@ -382,17 +592,35 @@ class HostBridge {
         ...current,
         projects: current.projects.map((p) =>
           p.id === projectId
-            ? {
-                ...p,
-                links: [
-                  ...p.links,
-                  {
-                    id: `lnk-${Date.now().toString(36)}`,
-                    title: new URL(trimmedUrl).hostname,
-                    url: trimmedUrl,
-                  },
-                ],
-              }
+            ? intoInbox
+              ? {
+                  ...p,
+                  inbox: [
+                    {
+                      id: `inb-${Date.now().toString(36)}`,
+                      kind: 'link',
+                      title: new URL(trimmedUrl).hostname,
+                      content: trimmedUrl,
+                      url: trimmedUrl,
+                      createdAt: new Date().toISOString(),
+                    },
+                    ...p.inbox,
+                  ],
+                }
+              : {
+                  ...p,
+                  links: [
+                    ...p.links,
+                    {
+                      id: `lnk-${Date.now().toString(36)}`,
+                      title: new URL(trimmedUrl).hostname,
+                      url: trimmedUrl,
+                      kind: 'web',
+                      readingStatus: 'unread',
+                      addedAt: new Date().toISOString(),
+                    },
+                  ],
+                }
             : p
         ),
       };
@@ -415,6 +643,8 @@ class HostBridge {
                     path: `(Browser Preview) ${f.name}`,
                     isDirectory: f.size === 0 && !f.type && !f.name.includes('.'),
                     addedAt: new Date().toISOString(),
+                    provider: 'local' as const,
+                    syncState: 'local' as const,
                   })),
                 ],
               }
@@ -512,6 +742,106 @@ class HostBridge {
     }
   }
 
+  // --- Workspace Snapshots, Recipes, File Previews, DNA & Portable Handoff ---
+
+  public captureOpenWindows() {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'window.capture' });
+    } else {
+      this.emit({
+        type: 'window.captured',
+        windows: [
+          {
+            appName: 'Code',
+            executablePath: 'code.exe',
+            windowTitle: 'CozyDo — Visual Studio Code',
+            left: 80,
+            top: 60,
+            width: 1280,
+            height: 820,
+            isMaximized: false,
+            monitorDeviceName: 'DISPLAY1',
+            enabled: true,
+          },
+        ],
+      });
+    }
+  }
+
+  public launchProjectWorkspace(projectId: string, recipeId?: string | null) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({
+        type: 'workspace.launch',
+        projectId,
+        recipeId: recipeId || null,
+      });
+    } else {
+      this.emit({ type: 'toast', message: 'Launched project workspace (Browser Preview)' });
+    }
+  }
+
+  public pickDnaRootFolder(projectId: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'dna.pickRootFolder', projectId });
+    }
+  }
+
+  public pickDnaApp(projectId: string, isMain: boolean) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'dna.pickApp', projectId, isMain });
+    }
+  }
+
+  public requestFilePreview(path: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'file.previewRequest', path });
+    } else {
+      this.emit({
+        type: 'file.preview',
+        preview: {
+          path,
+          name: path.split(/[\\/]/).pop() || path,
+          kind: 'text',
+          provider: 'local',
+          syncState: 'local',
+          sizeBytes: 128,
+          textContent: `Read-only preview of ${path} (run inside CozyDo desktop host for live disk inspection).`,
+          truncated: false,
+        },
+      });
+    }
+  }
+
+  public scanRecentFolderFiles(projectId: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'folder.scanRecent', projectId });
+    }
+  }
+
+  public exportProjectHandoff(projectId: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'handoff.export', projectId });
+    }
+  }
+
+  public pickImportHandoff() {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'handoff.importPick' });
+    }
+  }
+
+  public confirmImportHandoff(portableProjectJson: string, mappedRootFolder?: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({
+        type: 'handoff.importConfirm',
+        portableProjectJson,
+        mappedRootFolder: mappedRootFolder || '',
+      });
+    }
+  }
+
+  // --- Chrome Window & Live Tabs Bridge ---
+
   public chromeRefreshWindows() {
     if (this.isWebView2 && window.chrome?.webview) {
       window.chrome.webview.postMessage({ type: 'chrome.refreshWindows' });
@@ -570,6 +900,12 @@ class HostBridge {
   public chromeCloseTab(projectId: string, tabId: number) {
     if (this.isWebView2 && window.chrome?.webview) {
       window.chrome.webview.postMessage({ type: 'chrome.closeTab', projectId, tabId });
+    }
+  }
+
+  public chromeDedupeTabs(projectId: string) {
+    if (this.isWebView2 && window.chrome?.webview) {
+      window.chrome.webview.postMessage({ type: 'chrome.dedupeTabs', projectId });
     }
   }
 

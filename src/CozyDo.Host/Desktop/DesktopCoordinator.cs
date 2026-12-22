@@ -546,6 +546,74 @@ internal sealed class DesktopCoordinator : ApplicationContext
         });
     }
 
+    public List<SavedWindowPlacement> CaptureOpenDesktopWindows()
+    {
+        return WindowLayoutService.CaptureOpenWindows(IsCozyDoSurface);
+    }
+
+    public async Task LaunchProjectWorkspaceAsync(string projectId, string? recipeId = null)
+    {
+        var snap = Store.GetSnapshot();
+        var project = snap.Projects.FirstOrDefault(p => p.Id == projectId);
+        if (project is null) return;
+
+        var recipe = !string.IsNullOrWhiteSpace(recipeId)
+            ? project.Recipes.FirstOrDefault(r => r.Id == recipeId)
+            : null;
+
+        string summary = await WindowLayoutService.LaunchProjectOrRecipeAsync(
+            project,
+            recipe,
+            this,
+            IsCozyDoSurface);
+
+        BroadcastWorkspaceAndChromeStatusFromServer();
+        NotifyPrimaryToast(summary);
+    }
+
+    public void UpdateProjectDnaRootFolder(string projectId, string folderPath, DesktopSurfaceForm originSurface)
+    {
+        var snap = Store.GetSnapshot();
+        var proj = snap.Projects.FirstOrDefault(p => p.Id == projectId);
+        if (proj is null) return;
+
+        proj.Dna.RootFolder = folderPath;
+        Store.AppendMemory(projectId, "file", $"Set project root folder: {folderPath}");
+        UpdateAndBroadcastWorkspace(snap);
+        originSurface.SendToast($"Set root folder for \"{proj.Name}\"");
+    }
+
+    public void UpdateProjectDnaApp(string projectId, string appPath, bool isMainApp, DesktopSurfaceForm originSurface)
+    {
+        if (!File.Exists(appPath)) return;
+        var snap = Store.GetSnapshot();
+        var proj = snap.Projects.FirstOrDefault(p => p.Id == projectId);
+        if (proj is null) return;
+
+        string label = Path.GetFileNameWithoutExtension(appPath);
+        if (string.IsNullOrWhiteSpace(label)) label = Path.GetFileName(appPath);
+
+        if (isMainApp)
+        {
+            proj.Dna.MainAppName = label;
+            proj.Dna.MainAppPath = appPath;
+        }
+        else if (!proj.Dna.SecondaryApps.Any(a => string.Equals(a.TargetPath, appPath, StringComparison.OrdinalIgnoreCase)))
+        {
+            proj.Dna.SecondaryApps.Add(new PinnedAppItem
+            {
+                Id = $"sapp-{Guid.NewGuid():N}"[..10],
+                Name = label,
+                TargetPath = appPath,
+                IconDataUrl = ShellIconExtractor.GetIconDataUrl(appPath)
+            });
+        }
+
+        Store.AppendMemory(projectId, "work", $"Configured {(isMainApp ? "main" : "secondary")} app: {label}");
+        UpdateAndBroadcastWorkspace(snap);
+        originSurface.SendToast($"Linked {label} to \"{proj.Name}\"");
+    }
+
     public void SendCurrentSharedStateTo(DesktopSurfaceForm target)
     {
         if (!string.IsNullOrEmpty(_lastSettingsJson))

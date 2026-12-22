@@ -80,7 +80,11 @@ Weather responses from Open-Meteo are cached in `localStorage` for 30 minutes wi
 | `packs.catalog` | `{ packs: AnimalPackDescriptor[] }` (built-in + custom `.glb` packs) |
 | `startup.sync` | `{ enabled: boolean }` (reflects `HKCU\...\Run` and `StartupApproved\Run`) |
 | `chrome.status` | `{ status: { connected, extensionId, extensionDirectory, nativeHostRegistered, openWindows } }` |
-| `workspace.sync` | `{ state: WorkspaceState }` (`v2` projects, notes, tasks, fileRefs, chromeSession, pinnedApps, equippedAnimals, preferences) |
+| `workspace.sync` | `{ state: WorkspaceState }` (`v3` projects with DNA, recipes, tasks, milestones, inbox, memory, noteHistory, fileRefs, links, chromeSession, preferences) |
+| `window.captured` | `{ windows: SavedWindowPlacement[] }` (live desktop window coordinates & monitor assignments) |
+| `file.preview` | `{ preview: FilePreviewPayload }` (cloud-placeholder-safe read-only text, image, or folder preview) |
+| `folder.recentFiles` | `{ projectId, files: RecentFolderFileItem[] }` (bounded read-only root-folder & opt-in Downloads scan) |
+| `handoff.preview` | `{ preview: ProjectHandoffPreview }` (sanitized `.cozyproj.json` security review payload) |
 | `monitor.occlusion` | `{ occluded: boolean }` |
 | `toast` | `{ message: string }` |
 
@@ -100,6 +104,11 @@ Weather responses from Open-Meteo are cached in `localStorage` for 30 minutes wi
 | `chrome.openOrRestore` / `chrome.closeWindow` | Focuses an open project Chrome window, restores a closed one (`chrome.sessions.restore` + Tab Groups/Pinned backup + cold-start `--new-window` launch), or closes it. |
 | `chrome.openTab` / `chrome.activateTab` / `chrome.closeTab` | Creates, focuses (with Win32 `AllowSetForegroundWindow` / `SetForegroundWindow`), or closes individual tabs inside an attached Chrome window. |
 | `chrome.setAutoSync` | Toggles automatic saving of newly opened `http(s)` tabs in an attached window to `Project.Links`. |
+| `chrome.dedupeTabs` | Detects and closes duplicate unpinned URLs in the project's attached Chrome window. |
+| `window.capture` / `workspace.launch` | Captures visible user window coordinates via `WindowLayoutService.cs` or launches verified local apps, folders, Chrome profile/tabs, and clamps/restores window positions across connected monitors. |
+| `dna.pickRootFolder` / `dna.pickApp` | Native folder/executable pickers for Project DNA configuration. |
+| `file.previewRequest` / `folder.scanRecent` | Invokes `FileInspectorService.cs` (inspecting `FileAttributes.Offline` / `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` so cloud-only OneDrive/Drive files are never involuntarily downloaded). |
+| `handoff.export` / `handoff.importPick` / `handoff.importConfirm` | Exports sanitized `.cozyproj.json` packages (`<PROJECT_ROOT>` tokenization) and imports external handoff packages through `ProjectHandoffService.cs` (stripping external executable paths and enforcing `http`/`https` scheme allowlists). |
 
 ---
 

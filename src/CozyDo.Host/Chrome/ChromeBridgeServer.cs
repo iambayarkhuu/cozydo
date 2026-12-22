@@ -168,7 +168,10 @@ internal sealed class ChromeBridgeServer : IDisposable
         }
     }
 
-    public void OpenOrRestoreWindow(string projectId)
+    public void OpenOrRestoreWindow(
+        string projectId,
+        string? browserProfile = null,
+        List<string>? extraUrls = null)
     {
         var snap = _coordinator.Store.GetSnapshot();
         var project = snap.Projects.FirstOrDefault(p => p.Id == projectId);
@@ -178,6 +181,16 @@ internal sealed class ChromeBridgeServer : IDisposable
         _coordinator.PrepareForExternalWindowActivation();
 
         var fallbackTabs = BuildFallbackTabs(project);
+        if (extraUrls is { Count: > 0 })
+        {
+            foreach (string rawUrl in extraUrls.Where(WorkspaceStore.IsSyncableHttpUrl))
+            {
+                if (!fallbackTabs.Any(t => string.Equals(t.Url.TrimEnd('/'), rawUrl.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase)))
+                {
+                    fallbackTabs.Add(new ChromeTabItem { TabId = 0, Title = rawUrl, Url = rawUrl.Trim() });
+                }
+            }
+        }
         var session = project.ChromeSession;
 
         if (IsConnected)
@@ -223,6 +236,15 @@ internal sealed class ChromeBridgeServer : IDisposable
                 FileName = chromeExe,
                 UseShellExecute = false
             };
+
+            // Optional Chrome Profile selection from Project DNA (sanitized strictly to safe profile directory names)
+            string cleanProfile = SanitizeChromeProfileName(browserProfile ?? project.Dna?.BrowserProfile);
+            if (!string.IsNullOrWhiteSpace(cleanProfile) &&
+                !cleanProfile.Equals("Default", StringComparison.OrdinalIgnoreCase))
+            {
+                psi.ArgumentList.Add($"--profile-directory={cleanProfile}");
+            }
+
             psi.ArgumentList.Add("--new-window");
             foreach (var tab in fallbackTabs)
             {
@@ -246,6 +268,30 @@ internal sealed class ChromeBridgeServer : IDisposable
 
         _coordinator.NotifyPrimaryToast(
             "Load the CozyDo Chrome Extension once in chrome://extensions to control Chrome windows.");
+    }
+
+    public void DedupeWindowTabs(string projectId)
+    {
+        if (!IsConnected)
+        {
+            _coordinator.NotifyPrimaryToast("Chrome extension is not connected.");
+            return;
+        }
+
+        var proj = _coordinator.Store.GetSnapshot().Projects.FirstOrDefault(p => p.Id == projectId);
+        SendToExtension(new
+        {
+            type = "cmd.dedupeTabs",
+            projectId,
+            windowId = proj?.ChromeSession?.LiveWindowId
+        });
+    }
+
+    private static string SanitizeChromeProfileName(string? profile)
+    {
+        if (string.IsNullOrWhiteSpace(profile)) return "Default";
+        var allowed = profile.Trim().Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').ToArray();
+        return allowed.Length > 0 ? new string(allowed) : "Default";
     }
 
     public void CloseWindow(string projectId)
@@ -552,6 +598,9 @@ internal sealed class ChromeBridgeServer : IDisposable
                 case "ext.addLinks":
                 {
                     string? projectId = root.TryGetProperty("projectId", out var pidEl) ? pidEl.GetString() : null;
+                    string? clippedText = root.TryGetProperty("clippedText", out var clipEl) && clipEl.ValueKind == JsonValueKind.String
+                        ? clipEl.GetString()
+                        : null;
                     var items = new List<(string Url, string? Title)>();
 
                     if (root.TryGetProperty("links", out var linksEl) && linksEl.ValueKind == JsonValueKind.Array)
@@ -569,15 +618,31 @@ internal sealed class ChromeBridgeServer : IDisposable
 
                     if (items.Count > 0)
                     {
-                        var (added, projName) = _coordinator.Store.AddProjectLinks(projectId, items);
+                        var (added, projName) = _coordinator.Store.AddProjectLinks(projectId, items, clippedText);
                         _coordinator.BroadcastWorkspaceAndChromeStatusFromServer();
                         BroadcastWorkspaceToExtension();
 
-                        string msg = added > 0
-                            ? $"Saved {added} Chrome tab{(added == 1 ? "" : "s")} to \"{projName}\""
-                            : $"Already saved in \"{projName}\"";
+                        string msg = !string.IsNullOrWhiteSpace(clippedText)
+                            ? $"Clipped web selection to \"{projName}\""
+                            : (added > 0
+                                ? $"Saved {added} Chrome tab{(added == 1 ? "" : "s")} to \"{projName}\""
+                                : $"Already saved in \"{projName}\"");
                         _coordinator.NotifyPrimaryToast(msg);
                     }
+                    break;
+                }
+
+                case "ext.addInbox":
+                {
+                    string? projectId = root.TryGetProperty("projectId", out var pidEl) ? pidEl.GetString() : null;
+                    string kind = root.TryGetProperty("kind", out var kEl) ? kEl.GetString() ?? "clip" : "clip";
+                    string title = root.TryGetProperty("title", out var tEl) ? tEl.GetString() ?? "Web Capture" : "Web Capture";
+                    string content = root.TryGetProperty("content", out var cEl) ? cEl.GetString() ?? string.Empty : string.Empty;
+                    string? url = root.TryGetProperty("url", out var uEl) ? uEl.GetString() : null;
+
+                    var (_, projName) = _coordinator.Store.AddInboxClip(projectId, kind, title, content, url);
+                    _coordinator.BroadcastWorkspaceAndChromeStatusFromServer();
+                    _coordinator.NotifyPrimaryToast($"Captured into \"{projName}\" Inbox");
                     break;
                 }
 

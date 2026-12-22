@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "staging\win-x64"
@@ -40,6 +40,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "startup"; Description: "Start CozyDo automatically when Windows starts"; GroupDescription: "Windows Integration:"
 Name: "desktopicon"; Description: "Create a &Desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
 
+[InstallDelete]
+; Remove previous hashed frontend assets on upgrade so stale WebView2 bundles can never linger
+Type: filesandordirs; Name: "{app}\wwwroot"
+Type: filesandordirs; Name: "{app}\chrome-extension"
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -57,3 +62,24 @@ Root: HKCU; Subkey: "Software\Chromium\NativeMessagingHosts\com.cozydo.chromebri
 
 [Run]
 Filename: "{app}\CozyDo.exe"; Description: "{cm:LaunchProgram,CozyDo}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+  BridgeManifest: String;
+begin
+  // 1. Temporarily remove the Native Messaging JSON manifest so an open Chrome browser
+  //    cannot respawn CozyDo.exe mid-upgrade while DLLs are being replaced.
+  BridgeManifest := ExpandConstant('{localappdata}\CozyDo\com.cozydo.chromebridge.json');
+  if FileExists(BridgeManifest) then
+  begin
+    DeleteFile(BridgeManifest);
+  end;
+
+  // 2. Terminate both the desktop CozyDo host and any background Chrome Native Messaging
+  //    CozyDo.exe relay processes so all .NET runtime DLLs in {app} are unlocked.
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM CozyDo.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(650);
+  Result := '';
+end;

@@ -97,11 +97,26 @@ internal sealed class DesktopSurfaceForm : Form
         }
         else
         {
+            try
+            {
+                await _webView.CoreWebView2.Profile.ClearBrowsingDataAsync(
+                    CoreWebView2BrowsingDataKinds.DiskCache);
+            }
+            catch
+            {
+                // Ignore if disk cache is busy across sibling monitor WebViews
+            }
+
+            string indexPath = Path.Combine(wwwrootPath, "index.html");
+            long buildStamp = File.Exists(indexPath)
+                ? File.GetLastWriteTimeUtc(indexPath).Ticks
+                : DateTime.UtcNow.Ticks;
+
             _webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
                 "cozydo.local",
                 wwwrootPath,
                 CoreWebView2HostResourceAccessKind.Allow);
-            _webView.CoreWebView2.Navigate($"https://cozydo.local/index.html{query}");
+            _webView.CoreWebView2.Navigate($"https://cozydo.local/index.html{query}&v={buildStamp}");
         }
     }
 
@@ -447,6 +462,167 @@ internal sealed class DesktopSurfaceForm : Form
                     _coordinator.ChromeBridge.ReRegisterNativeHost();
                     SendToast("Re-registered Chrome Native Messaging bridge in Windows Registry");
                     break;
+
+                case "chrome.dedupeTabs":
+                    if (root.TryGetProperty("projectId", out var dedupePid))
+                    {
+                        _coordinator.ChromeBridge.DedupeWindowTabs(dedupePid.GetString() ?? string.Empty);
+                    }
+                    break;
+
+                case "window.capture":
+                {
+                    var captured = _coordinator.CaptureOpenDesktopWindows();
+                    PostJsonMessage(new { type = "window.captured", windows = captured });
+                    SendToast($"Captured {captured.Count} open desktop window{(captured.Count == 1 ? "" : "s")}");
+                    break;
+                }
+
+                case "workspace.launch":
+                {
+                    string projectId = root.TryGetProperty("projectId", out var lpId)
+                        ? lpId.GetString() ?? string.Empty
+                        : string.Empty;
+                    string? recipeId = root.TryGetProperty("recipeId", out var lrId) && lrId.ValueKind == JsonValueKind.String
+                        ? lrId.GetString()
+                        : null;
+                    if (!string.IsNullOrWhiteSpace(projectId))
+                    {
+                        _ = _coordinator.LaunchProjectWorkspaceAsync(projectId, recipeId);
+                    }
+                    break;
+                }
+
+                case "dna.pickRootFolder":
+                {
+                    string projectId = root.TryGetProperty("projectId", out var dPid)
+                        ? dPid.GetString() ?? string.Empty
+                        : string.Empty;
+                    using var dlg = new FolderBrowserDialog
+                    {
+                        Description = "Select Primary Local Root Folder for Project",
+                        UseDescriptionForTitle = true
+                    };
+                    if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(dlg.SelectedPath))
+                    {
+                        _coordinator.UpdateProjectDnaRootFolder(projectId, dlg.SelectedPath, this);
+                    }
+                    break;
+                }
+
+                case "dna.pickApp":
+                {
+                    string projectId = root.TryGetProperty("projectId", out var daPid)
+                        ? daPid.GetString() ?? string.Empty
+                        : string.Empty;
+                    bool isMain = !root.TryGetProperty("isMain", out var imEl) || imEl.ValueKind != JsonValueKind.False;
+                    using var dlg = new OpenFileDialog
+                    {
+                        Title = isMain ? "Select Main Project Application (.exe / .lnk)" : "Add Secondary Project Application (.exe / .lnk)",
+                        Filter = "Applications & Shortcuts (*.exe;*.lnk;*.appref-ms)|*.exe;*.lnk;*.appref-ms",
+                        DereferenceLinks = false
+                    };
+                    if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(dlg.FileName))
+                    {
+                        _coordinator.UpdateProjectDnaApp(projectId, dlg.FileName, isMain, this);
+                    }
+                    break;
+                }
+
+                case "file.previewRequest":
+                {
+                    if (root.TryGetProperty("path", out var fpEl))
+                    {
+                        string path = fpEl.GetString() ?? string.Empty;
+                        _ = Task.Run(() =>
+                        {
+                            var preview = FileInspectorService.BuildSafePreview(path);
+                            _coordinator.RunOnUiThread(() =>
+                            {
+                                PostJsonMessage(new { type = "file.preview", preview });
+                            });
+                        });
+                    }
+                    break;
+                }
+
+                case "folder.scanRecent":
+                {
+                    string projectId = root.TryGetProperty("projectId", out var srPid)
+                        ? srPid.GetString() ?? string.Empty
+                        : string.Empty;
+                    var snap = _coordinator.Store.GetSnapshot();
+                    var proj = snap.Projects.FirstOrDefault(p => p.Id == projectId);
+                    if (proj is not null)
+                    {
+                        string rootFolder = proj.Dna.RootFolder;
+                        bool includeDownloads = snap.Preferences.WatchDownloadsForActiveProject;
+                        _ = Task.Run(() =>
+                        {
+                            var files = FileInspectorService.ScanRecentFiles(rootFolder, includeDownloads);
+                            _coordinator.RunOnUiThread(() =>
+                            {
+                                PostJsonMessage(new { type = "folder.recentFiles", projectId, files });
+                            });
+                        });
+                    }
+                    break;
+                }
+
+                case "handoff.export":
+                {
+                    string projectId = root.TryGetProperty("projectId", out var exPid)
+                        ? exPid.GetString() ?? string.Empty
+                        : string.Empty;
+                    var proj = _coordinator.Store.GetSnapshot().Projects.FirstOrDefault(p => p.Id == projectId);
+                    if (proj is not null)
+                    {
+                        string? savedPath = ProjectHandoffService.ExportProjectInteractive(proj, this);
+                        if (!string.IsNullOrWhiteSpace(savedPath))
+                        {
+                            SendToast($"Exported sanitized project handoff: {Path.GetFileName(savedPath)}");
+                        }
+                    }
+                    break;
+                }
+
+                case "handoff.importPick":
+                {
+                    try
+                    {
+                        var preview = ProjectHandoffService.PickAndPreviewImportInteractive(this);
+                        if (preview is not null)
+                        {
+                            PostJsonMessage(new { type = "handoff.preview", preview });
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        SendToast($"Import blocked: {ex.Message}");
+                    }
+                    break;
+                }
+
+                case "handoff.importConfirm":
+                {
+                    if (root.TryGetProperty("portableProjectJson", out var pjEl) && pjEl.ValueKind == JsonValueKind.String)
+                    {
+                        string portableJson = pjEl.GetString() ?? string.Empty;
+                        string? mappedRoot = root.TryGetProperty("mappedRootFolder", out var mrEl) && mrEl.ValueKind == JsonValueKind.String
+                            ? mrEl.GetString()
+                            : null;
+
+                        var validated = ProjectHandoffService.FinalizeVerifiedImport(portableJson, mappedRoot);
+                        if (validated is not null)
+                        {
+                            var imported = _coordinator.Store.ImportTransferredProject(validated);
+                            _coordinator.BroadcastWorkspaceAndChromeStatusFromServer();
+                            _coordinator.ChromeBridge.BroadcastWorkspaceToExtension();
+                            SendToast($"Imported project \"{imported.Name}\" safely");
+                        }
+                    }
+                    break;
+                }
             }
         }
         catch

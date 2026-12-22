@@ -4,8 +4,11 @@ import { CozySidebar } from './ui/CozySidebar';
 import {
   AppsLauncherWidget,
   CalendarWidget,
+  DeskQuickPickerPopover,
   GreetingHeader,
+  ProjectPresenceCard,
   ProjectsWidget,
+  QuickInboxDeskCard,
   QuickNotesCard,
   TodaysTasksCard,
   WeatherWidget,
@@ -18,14 +21,19 @@ import {
   DEFAULT_WORKSPACE,
   hostBridge,
 } from './bridge/hostBridge';
+import { evaluateCalmNotificationGate } from './services/projectIntelligence';
 import { fetchCozyWeather, type WeatherSnapshot } from './services/weatherService';
 import type {
   AnimalPackDescriptor,
   CameraPose,
   ChromeBridgeStatusPayload,
   CozyPreferences,
+  FilePreviewPayload,
   MeadowProject,
   MonitorInfoPayload,
+  ProjectHandoffPreview,
+  RecentFolderFileItem,
+  SavedWindowPlacement,
   SidebarTab,
   WindowsThemePayload,
   WorkspaceState,
@@ -44,20 +52,62 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<SidebarTab>('home');
   const [widgetsHidden, setWidgetsHidden] = useState(false);
+  const [showDeskPicker, setShowDeskPicker] = useState(false);
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
   const [startWithWindows, setStartWithWindows] = useState(false);
   const [chromeStatus, setChromeStatus] = useState<ChromeBridgeStatusPayload>(DEFAULT_CHROME_STATUS);
+
+  const [capturedWindows, setCapturedWindows] = useState<SavedWindowPlacement[] | null>(null);
+  const [activeFilePreview, setActiveFilePreview] = useState<FilePreviewPayload | null>(null);
+  const [recentFilesByProject, setRecentFilesByProject] = useState<
+    Record<string, RecentFolderFileItem[]>
+  >({});
+  const [handoffPreview, setHandoffPreview] = useState<ProjectHandoffPreview | null>(null);
+
   const [isOccluded, setIsOccluded] = useState(false);
   const [remoteCameraPose, setRemoteCameraPose] = useState<CameraPose | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [batchedDigest, setBatchedDigest] = useState<string[]>([]);
+  const [scheduledPromptProject, setScheduledPromptProject] = useState<MeadowProject | null>(null);
+
   const dragDepthRef = useRef(0);
+  const startupAppliedRef = useRef(false);
+  const triggeredSchedulesRef = useRef<Set<string>>(new Set());
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
+
+  const showCalmToast = useCallback((message: string, bypassQuietGate = false) => {
+    const curr = workspaceRef.current;
+    const proj =
+      curr.projects.find((p) => p.id === curr.activeProjectId) ?? curr.projects[0];
+    const gate = evaluateCalmNotificationGate(curr.preferences, proj);
+    if (bypassQuietGate || gate.allowPopups) {
+      setToast(message);
+    } else {
+      setBatchedDigest((prev) => [
+        `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — ${message}`,
+        ...prev.slice(0, 29),
+      ]);
+    }
+  }, []);
 
   // Subscribe to C# host IPC messages
   useEffect(() => {
     const unsub = hostBridge.subscribe((msg) => {
       if (msg.type === 'workspace.sync') {
         setWorkspace(msg.state);
+        if (!startupAppliedRef.current) {
+          startupAppliedRef.current = true;
+          if (msg.state.preferences.startupBehavior === 'pure-meadow') {
+            setWidgetsHidden(true);
+          } else if (msg.state.preferences.startupBehavior === 'restore-last') {
+            const lastProj =
+              msg.state.projects.find((p) => p.id === msg.state.activeProjectId) ??
+              msg.state.projects[0];
+            if (lastProj) setScheduledPromptProject(lastProj);
+          }
+        }
       } else if (msg.type === 'monitor.info') {
         setMonitorInfo(msg.info);
       } else if (msg.type === 'monitor.occlusion') {
@@ -70,6 +120,15 @@ export function App() {
         setStartWithWindows(msg.enabled);
       } else if (msg.type === 'chrome.status') {
         setChromeStatus(msg.status);
+      } else if (msg.type === 'window.captured') {
+        setCapturedWindows(msg.windows);
+      } else if (msg.type === 'file.preview') {
+        setActiveFilePreview(msg.preview);
+      } else if (msg.type === 'folder.recentFiles') {
+        setRecentFilesByProject((prev) => ({ ...prev, [msg.projectId]: msg.files }));
+      } else if (msg.type === 'handoff.preview') {
+        setHandoffPreview(msg.preview);
+        setActiveTab('projects');
       } else if (msg.type === 'camera.sync') {
         setRemoteCameraPose(msg.pose);
       } else if (msg.type === 'meadow.settings') {
@@ -78,12 +137,12 @@ export function App() {
           preferences: { ...prev.preferences, ecoMode: msg.ecoMode },
         }));
       } else if (msg.type === 'toast') {
-        setToast(msg.message);
+        showCalmToast(msg.message);
       }
     });
     hostBridge.requestInitialState();
     return unsub;
-  }, []);
+  }, [showCalmToast]);
 
   // Apply live Windows 11 Accent Color CSS variables
   useEffect(() => {
@@ -118,11 +177,47 @@ export function App() {
     return () => window.clearInterval(id);
   }, [refreshWeather]);
 
+  const activeProject = useMemo(
+    () =>
+      workspace.projects.find((p) => p.id === workspace.activeProjectId) ??
+      workspace.projects[0],
+    [workspace.projects, workspace.activeProjectId]
+  );
+
+  // Refresh Chrome windows or recent root-folder files on demand
   useEffect(() => {
     if (activeTab === 'chrome') {
       hostBridge.chromeRefreshWindows();
+    } else if (
+      (activeTab === 'files' || activeTab === 'memory' || activeTab === 'search') &&
+      activeProject
+    ) {
+      hostBridge.scanRecentFolderFiles(activeProject.id);
     }
-  }, [activeTab]);
+  }, [activeTab, activeProject]);
+
+  // Gentle Scheduled Project Workspace Prompt (never auto-hijacks focus while typing!)
+  useEffect(() => {
+    if (!monitorInfo.isPrimary) return;
+    const id = window.setInterval(() => {
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(
+        now.getMinutes()
+      ).padStart(2, '0')}`;
+      const dayKey = `${now.toDateString()}-${hhmm}`;
+
+      for (const proj of workspaceRef.current.projects) {
+        if (proj.dna.scheduledOpenTime === hhmm) {
+          const triggerKey = `${proj.id}:${dayKey}`;
+          if (!triggeredSchedulesRef.current.has(triggerKey)) {
+            triggeredSchedulesRef.current.add(triggerKey);
+            setScheduledPromptProject(proj);
+          }
+        }
+      }
+    }, 25000);
+    return () => window.clearInterval(id);
+  }, [monitorInfo.isPrimary]);
 
   useEffect(() => {
     if (!toast) return;
@@ -130,17 +225,23 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // Global keyboard shortcuts: Ctrl+K for Search, Esc to return to Home dashboard
+  // Global keyboard shortcuts: Ctrl+K (Universal Search), Ctrl+Shift+I (Quick Inbox), Esc (Home)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setWidgetsHidden(false);
         setActiveTab('search');
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        setWidgetsHidden(false);
+        setActiveTab('inbox');
       } else if (e.key === 'Escape') {
         const tag = (document.activeElement as HTMLElement | null)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') {
           (document.activeElement as HTMLElement).blur();
+        } else if (showDeskPicker) {
+          setShowDeskPicker(false);
         } else if (activeTab !== 'home') {
           setActiveTab('home');
         }
@@ -148,14 +249,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab]);
-
-  const activeProject = useMemo(
-    () =>
-      workspace.projects.find((p) => p.id === workspace.activeProjectId) ??
-      workspace.projects[0],
-    [workspace.projects, workspace.activeProjectId]
-  );
+  }, [activeTab, showDeskPicker]);
 
   const resolvedIsDark =
     workspace.preferences.themeMode === 'system'
@@ -174,7 +268,11 @@ export function App() {
     (projectId: string, updater: (prev: MeadowProject) => MeadowProject) => {
       commitWorkspace((curr) => ({
         ...curr,
-        projects: curr.projects.map((p) => (p.id === projectId ? updater(p) : p)),
+        projects: curr.projects.map((p) =>
+          p.id === projectId
+            ? { ...updater(p), lastWorkedAt: new Date().toISOString() }
+            : p
+        ),
       }));
     },
     [commitWorkspace]
@@ -182,7 +280,10 @@ export function App() {
 
   const handleSelectProject = useCallback(
     (projectId: string) => {
+      setActiveFilePreview(null);
+      setCapturedWindows(null);
       commitWorkspace((curr) => ({ ...curr, activeProjectId: projectId }));
+      hostBridge.scanRecentFolderFiles(projectId);
     },
     [commitWorkspace]
   );
@@ -194,7 +295,6 @@ export function App() {
         if (!packId) {
           delete nextEquipped[slotId];
         } else {
-          // Ensure one unique animal isn't duplicated across two perches simultaneously
           for (const [k, v] of Object.entries(nextEquipped)) {
             if (v === packId) delete nextEquipped[k];
           }
@@ -219,9 +319,24 @@ export function App() {
     [commitWorkspace]
   );
 
+  const visibleWidgets = workspace.preferences.visibleWidgets;
+  const density = workspace.preferences.visualDensity;
+  const showWidget = (id: string) => {
+    if (density === 'minimal') {
+      return id === 'focus-bar' || id === 'projects' || id === 'weather';
+    }
+    return visibleWidgets.includes(id);
+  };
+
+  const activeRecentFiles = activeProject
+    ? recentFilesByProject[activeProject.id] || []
+    : [];
+
   return (
     <div
-      className={`app-shell ${resolvedIsDark ? 'theme-dark' : 'theme-light'}`}
+      className={`app-shell ${resolvedIsDark ? 'theme-dark' : 'theme-light'} density-${density} mood-${
+        activeProject?.dna?.ambientMood || 'sunrise'
+      }`}
       onDragEnter={(e) => {
         e.preventDefault();
         dragDepthRef.current += 1;
@@ -253,10 +368,10 @@ export function App() {
         graphicsQuality={workspace.preferences.graphicsQuality}
         viewport={monitorInfo.viewport}
         remoteCameraPose={remoteCameraPose}
-        onPetted={(msg) => setToast(msg)}
+        onPetted={(msg) => showCalmToast(msg, true)}
       />
 
-      {/* Primary Windows Display: Left Frosted Sidebar + Spatial Cozy Dashboard */}
+      {/* Primary Windows Display: Left Frosted Sidebar + Calm Personal Working Desk */}
       {monitorInfo.isPrimary && (
         <>
           <CozySidebar
@@ -265,6 +380,14 @@ export function App() {
             onSelectTab={setActiveTab}
             widgetsHidden={widgetsHidden}
             onToggleWidgetsHidden={() => setWidgetsHidden((v) => !v)}
+            focusPresenceMode={workspace.preferences.focusPresenceMode}
+            onToggleFocusPresence={() =>
+              handleUpdatePreferences({
+                focusPresenceMode: !workspace.preferences.focusPresenceMode,
+              })
+            }
+            inboxCount={activeProject?.inbox?.length ?? 0}
+            batchedDigestCount={batchedDigest.length}
             isNativeHost={monitorInfo.isNativeHost}
             chromeConnected={chromeStatus.connected}
             onPeekDesktop={() => hostBridge.peekNativeDesktop()}
@@ -277,76 +400,225 @@ export function App() {
               onWheel={(e) => e.stopPropagation()}
             >
               <div className="dashboard-left-zone">
-                <GreetingHeader subtitle={workspace.preferences.greetingSubtitle} />
+                <GreetingHeader
+                  subtitle={workspace.preferences.greetingSubtitle}
+                  onOpenDeskPicker={() => setShowDeskPicker((v) => !v)}
+                />
 
-                <div className="stationery-pair">
-                  <QuickNotesCard
-                    project={activeProject}
-                    onUpdateNotes={(notes) =>
-                      handleUpdateProject(activeProject.id, (p) => ({ ...p, notes }))
-                    }
-                    onExpandNotes={() => setActiveTab('notes')}
+                {showDeskPicker && (
+                  <DeskQuickPickerPopover
+                    visibleWidgets={visibleWidgets}
+                    visualDensity={density}
+                    onToggleWidget={(wId) => {
+                      const next = visibleWidgets.includes(wId)
+                        ? visibleWidgets.filter((x) => x !== wId)
+                        : [...visibleWidgets, wId];
+                      handleUpdatePreferences({ visibleWidgets: next });
+                    }}
+                    onChangeDensity={(d) => handleUpdatePreferences({ visualDensity: d })}
+                    onClose={() => setShowDeskPicker(false)}
                   />
+                )}
 
-                  <TodaysTasksCard
+                {/* Gentle Scheduled / Startup Workspace Restore Prompt */}
+                {scheduledPromptProject && (
+                  <div className="frosted-chrome gentle-schedule-prompt">
+                    <span>
+                      Ready to open <strong>{scheduledPromptProject.name}</strong>&apos;s full
+                      workspace?
+                    </span>
+                    <div className="row-btns">
+                      <button
+                        type="button"
+                        className="chrome-mini-pill"
+                        onClick={() => {
+                          handleSelectProject(scheduledPromptProject.id);
+                          hostBridge.launchProjectWorkspace(
+                            scheduledPromptProject.id,
+                            scheduledPromptProject.dna.defaultRecipeId
+                          );
+                          setScheduledPromptProject(null);
+                        }}
+                      >
+                        Open Workspace
+                      </button>
+                      <button
+                        type="button"
+                        className="chrome-mini-pill subtle"
+                        onClick={() => setScheduledPromptProject(null)}
+                      >
+                        Not Now
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {showWidget('focus-bar') && (
+                  <ProjectPresenceCard
                     project={activeProject}
-                    onToggleTask={(taskId) =>
+                    onLaunchWorkspace={(recipeId) =>
+                      hostBridge.launchProjectWorkspace(activeProject.id, recipeId)
+                    }
+                    onCompleteNextAction={(taskId) =>
                       handleUpdateProject(activeProject.id, (p) => ({
                         ...p,
                         tasks: p.tasks.map((t) =>
-                          t.id === taskId ? { ...t, done: !t.done } : t
+                          t.id === taskId
+                            ? {
+                                ...t,
+                                done: true,
+                                status: 'done',
+                                isNextAction: false,
+                                completedAt: new Date().toISOString(),
+                              }
+                            : t
                         ),
                       }))
                     }
-                    onAddTask={(text) =>
+                    onSetNextActionText={(text) =>
                       handleUpdateProject(activeProject.id, (p) => ({
                         ...p,
                         tasks: [
-                          ...p.tasks,
-                          { id: `tsk-${Date.now().toString(36)}`, text, done: false },
+                          {
+                            id: `tsk-${Date.now().toString(36)}`,
+                            text,
+                            done: false,
+                            status: 'doing',
+                            priority: 'focus',
+                            isNextAction: true,
+                          },
+                          ...p.tasks.map((x) => ({ ...x, isNextAction: false })),
                         ],
                       }))
                     }
-                    onRemoveTask={(taskId) =>
+                    onOpenTab={setActiveTab}
+                  />
+                )}
+
+                {(showWidget('notes') || showWidget('tasks')) && (
+                  <div className="stationery-pair">
+                    {showWidget('notes') && (
+                      <QuickNotesCard
+                        project={activeProject}
+                        onUpdateNotes={(notes) =>
+                          handleUpdateProject(activeProject.id, (p) => ({ ...p, notes }))
+                        }
+                        onExpandNotes={() => setActiveTab('notes')}
+                      />
+                    )}
+
+                    {showWidget('tasks') && (
+                      <TodaysTasksCard
+                        project={activeProject}
+                        onToggleTask={(taskId) =>
+                          handleUpdateProject(activeProject.id, (p) => ({
+                            ...p,
+                            tasks: p.tasks.map((t) =>
+                              t.id === taskId
+                                ? {
+                                    ...t,
+                                    done: !t.done,
+                                    status: !t.done ? 'done' : 'todo',
+                                    isNextAction: !t.done ? false : t.isNextAction,
+                                  }
+                                : t
+                            ),
+                          }))
+                        }
+                        onAddTask={(text) =>
+                          handleUpdateProject(activeProject.id, (p) => ({
+                            ...p,
+                            tasks: [
+                              ...p.tasks,
+                              {
+                                id: `tsk-${Date.now().toString(36)}`,
+                                text,
+                                done: false,
+                                status: 'todo',
+                                priority: 'normal',
+                              },
+                            ],
+                          }))
+                        }
+                        onRemoveTask={(taskId) =>
+                          handleUpdateProject(activeProject.id, (p) => ({
+                            ...p,
+                            tasks: p.tasks.filter((t) => t.id !== taskId),
+                          }))
+                        }
+                        onExpandTasks={() => setActiveTab('tasks')}
+                      />
+                    )}
+                  </div>
+                )}
+
+                {(showWidget('inbox') || density === 'studio') && density !== 'minimal' && (
+                  <QuickInboxDeskCard
+                    project={activeProject}
+                    onQuickCapture={(text) => {
+                      const isUrl = /^https?:\/\//i.test(text);
                       handleUpdateProject(activeProject.id, (p) => ({
                         ...p,
-                        tasks: p.tasks.filter((t) => t.id !== taskId),
-                      }))
-                    }
-                    onExpandTasks={() => setActiveTab('tasks')}
+                        inbox: [
+                          {
+                            id: `inb-${Date.now().toString(36)}`,
+                            kind: isUrl ? 'link' : 'note',
+                            title: isUrl ? new URL(text).hostname : text.slice(0, 56),
+                            content: text,
+                            url: isUrl ? text : null,
+                            createdAt: new Date().toISOString(),
+                          },
+                          ...p.inbox,
+                        ],
+                      }));
+                      showCalmToast(`Tossed into "${activeProject.name}" Inbox`, true);
+                    }}
+                    onOpenInbox={() => setActiveTab('inbox')}
                   />
-                </div>
+                )}
               </div>
 
               <div className="dashboard-right-zone">
                 <div className="right-upper-stack">
-                  <WeatherWidget
-                    weather={weather}
-                    onOpenWeatherSettings={() => setActiveTab('settings')}
-                  />
+                  {showWidget('weather') && (
+                    <WeatherWidget
+                      weather={weather}
+                      onOpenWeatherSettings={() => setActiveTab('settings')}
+                    />
+                  )}
 
-                  <AppsLauncherWidget
-                    apps={workspace.pinnedApps}
-                    isNativeHost={monitorInfo.isNativeHost}
-                    onLaunchApp={(path) => hostBridge.openTarget(path)}
-                    onRemoveApp={(id) =>
-                      commitWorkspace((curr) => ({
-                        ...curr,
-                        pinnedApps: curr.pinnedApps.filter((a) => a.id !== id),
-                      }))
-                    }
-                  />
+                  {showWidget('apps') && (
+                    <AppsLauncherWidget
+                      apps={workspace.pinnedApps}
+                      isNativeHost={monitorInfo.isNativeHost}
+                      onLaunchApp={(path) => hostBridge.openTarget(path)}
+                      onRemoveApp={(id) =>
+                        commitWorkspace((curr) => ({
+                          ...curr,
+                          pinnedApps: curr.pinnedApps.filter((a) => a.id !== id),
+                        }))
+                      }
+                    />
+                  )}
 
-                  <CalendarWidget />
+                  {showWidget('calendar') && <CalendarWidget />}
                 </div>
 
-                <ProjectsWidget
-                  projects={workspace.projects}
-                  activeProjectId={activeProject.id}
-                  isNativeHost={monitorInfo.isNativeHost}
-                  onSelectProject={handleSelectProject}
-                  onManageProjects={setActiveTab}
-                />
+                {showWidget('projects') && (
+                  <ProjectsWidget
+                    projects={workspace.projects}
+                    activeProjectId={activeProject.id}
+                    focusPresenceMode={workspace.preferences.focusPresenceMode}
+                    isNativeHost={monitorInfo.isNativeHost}
+                    onSelectProject={handleSelectProject}
+                    onToggleFocusPresence={() =>
+                      handleUpdatePreferences({
+                        focusPresenceMode: !workspace.preferences.focusPresenceMode,
+                      })
+                    }
+                    onManageProjects={setActiveTab}
+                  />
+                )}
               </div>
             </main>
           )}
@@ -354,20 +626,30 @@ export function App() {
           {activeProject && (
             <WorkspaceModals
               activeTab={activeTab}
+              onSelectTab={setActiveTab}
               onClose={() => setActiveTab('home')}
               workspace={workspace}
               activeProject={activeProject}
               packsCatalog={packsCatalog}
               windowsTheme={windowsTheme}
               chromeStatus={chromeStatus}
+              capturedWindows={capturedWindows}
+              onClearCapturedWindows={() => setCapturedWindows(null)}
+              activeFilePreview={activeFilePreview}
+              onClearFilePreview={() => setActiveFilePreview(null)}
+              recentFiles={activeRecentFiles}
+              handoffPreview={handoffPreview}
+              onClearHandoffPreview={() => setHandoffPreview(null)}
+              batchedDigest={batchedDigest}
+              onClearBatchedDigest={() => setBatchedDigest([])}
               isNativeHost={monitorInfo.isNativeHost}
               startWithWindows={startWithWindows}
               onToggleStartWithWindows={(enabled) => hostBridge.setStartWithWindows(enabled)}
-              onShowToast={(msg) => setToast(msg)}
+              onShowToast={(msg) => showCalmToast(msg, true)}
               onUpdateProject={handleUpdateProject}
               onSelectProject={handleSelectProject}
-              onCreateProject={(name, color) => {
-                hostBridge.createProject(workspace, name, color);
+              onCreateProject={(name, color, isTemp) => {
+                hostBridge.createProject(workspace, name, color, 'beehive', isTemp);
               }}
               onDeleteProject={(id) => {
                 commitWorkspace((curr) => {
@@ -396,8 +678,8 @@ export function App() {
           <div className="drop-overlay-card frosted-chrome">
             <h3>Link into &ldquo;{activeProject.name}&rdquo;</h3>
             <p>
-              Drop local files, folders, or URLs here — CozyDo saves a path reference only and
-              keeps your source files untouched.
+              Drop local, cloud, or NAS files, folders, or URLs here — CozyDo saves a path
+              reference only and keeps your source files untouched.
             </p>
           </div>
         </div>
